@@ -168,6 +168,7 @@ class MainWindow(Adw.ApplicationWindow):
         self.set_content(self.toasts)
 
         self._apply_theme(self.settings.theme)
+        Adw.StyleManager.get_default().connect("notify::dark", self._sync_moon_palette)
         self._open_history()
         self._recompute_local()
         self.refresh()
@@ -236,7 +237,7 @@ class MainWindow(Adw.ApplicationWindow):
 
         # Moon (hero)
         self.moon_card = Card("🌙 Moon Phase")
-        self.moon_style = Gtk.ToggleButton(label="ASCII", tooltip_text="Show ASCII art instead of the drawn moon")
+        self.moon_style = Gtk.ToggleButton(label="ASCII", tooltip_text="Show ASCII art instead of the animated moon")
         self.moon_style.set_active(self.settings.moon_style == "ascii")
         self.moon_style.add_css_class("flat")
         self.moon_style.connect("toggled", self._on_moon_style)
@@ -644,13 +645,23 @@ class MainWindow(Adw.ApplicationWindow):
             manager.set_color_scheme(Adw.ColorScheme.DEFAULT)
             self.theme_provider.load_from_data(b"")
             widgets.PALETTE.update(moon=widgets.DEFAULT_MOON_RGB, chart=widgets.DEFAULT_CHART_RGB)
+            self._sync_moon_palette()
         else:
             manager.set_color_scheme(Adw.ColorScheme.FORCE_DARK if theme.dark else Adw.ColorScheme.FORCE_LIGHT)
             self.theme_provider.load_from_data(themes.css(theme).encode())
-            widgets.PALETTE.update(moon=themes.rgb(theme.moon), chart=themes.rgb(theme.accent))
+            widgets.PALETTE.update(moon=themes.rgb(theme.moon), chart=themes.rgb(theme.accent),
+                                   light=not theme.dark, glow=themes.moon_glow(theme.key, theme.dark))
         for icon in self.phase_icons:
             icon.queue_draw()
         self.chart.queue_draw()
+        self.moon_view.queue_draw()
+
+    def _sync_moon_palette(self, *_):
+        """With 'Follow System', the animated moon follows the desktop's light/dark style."""
+        if themes.get(self.settings.theme) is None:
+            dark = Adw.StyleManager.get_default().get_dark()
+            widgets.PALETTE.update(light=not dark, glow=themes.moon_glow(themes.SYSTEM, dark))
+            self.moon_view.queue_draw()
 
     def _on_moon_style(self, btn):
         self.settings.moon_style = "ascii" if btn.get_active() else "drawn"

@@ -10,7 +10,7 @@ It shows the same astronomy data, but as a desktop app instead of a server and b
 
 | Card | Contents |
 |---|---|
-| 🌙 **Moon Phase** | Illumination %, phase name, a drawn moon with a live terminator and twinkling stars (or the original ASCII art), progress through the lunar cycle with a phase strip, the exact dates of the next new and full moon, Earth–Moon distance |
+| 🌙 **Moon Phase** | Illumination %, phase name, the web dashboard's animated moon: a turning moon with the live phase, drifting stars and a rocket landing at a moon base (or the original ASCII art), progress through the lunar cycle with a phase strip, the exact dates of the next new and full moon, Earth–Moon distance |
 | ☀️ **Solar System** | Mercury → Pluto distance from the Sun with light travel time |
 | 🌍 **Earth** | Orbital speed, daylight hours, sunrise/sunset (UTC), axial tilt, NOAA aurora Kp index, location |
 | 🛰️ **Near Earth** | ISS / Tiangong / Hubble altitudes from live TLEs, Starlink and Kuiper counts, total objects in orbit, people on each spacecraft (★ = aboard the ISS) |
@@ -75,8 +75,8 @@ cd MoonPhase-uBuntu
 ### Option 3: Debian package
 
 ```bash
-packaging/build-deb.sh                                  # → dist/moonphase-ubuntu_1.1.1_all.deb
-sudo apt install ./dist/moonphase-ubuntu_1.1.1_all.deb
+packaging/build-deb.sh                                  # → dist/moonphase-ubuntu_1.2.0_all.deb
+sudo apt install ./dist/moonphase-ubuntu_1.2.0_all.deb
 moonphase-ubuntu                                        # or launch "MoonPhase" from the app grid
 ```
 
@@ -116,7 +116,8 @@ moonphase/fetchers.py   NOAA Kp, JPL Horizons (JWST), TLE API, people-in-space f
 moonphase/history.py    SQLite / MongoDB snapshot stores, CSV, backfill
 moonphase/awtrix.py     optional Awtrix push
 moonphase/themes.py     colour themes (libadwaita colour overrides)
-moonphase/widgets.py    pycairo-drawn moon and history chart
+moonphase/widgets.py    GTK widgets: moon view, phase strip, history chart
+moonphase/moonart.py    animated moon drawing (pycairo port of the web dashboard's)
 moonphase/window.py     the libadwaita main window
 moonphase/app.py        Adw.Application entry point
 data/                   .desktop launcher, icon, AppStream metainfo
