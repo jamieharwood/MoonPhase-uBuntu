@@ -36,6 +36,7 @@ class Theme:
     rule: str          # header bottom border, e.g. "3px solid #ff2e97"
     radius: int        # card corner radius (px)
     font: str          # CSS font-family list
+    accent_fg: str = ""  # text on the accent colour; picked automatically when empty
 
 
 MONO = '"Courier New", Courier, monospace'
@@ -64,6 +65,12 @@ THEMES: list[Theme] = [
           "#f5c518", "#ffe27a", "#ff6b5a", "#070b16", "#ffe27a", "3px solid #f5c518", 10, SANS),
 ]
 BY_KEY = {t.key: t for t in THEMES}
+
+# Night mode: red on black for stargazing, from the Android app's NightColorScheme. No blue
+# or green light, so dark-adapted eyes keep their sensitivity. It replaces any chosen theme.
+NIGHT = Theme("night", "Night", True, "#000000", "#1a0000", "#450a0a", "#e04040", "#b03030",
+              "#ff5252", "#ff5252", "#ff8a80", "#000000", "#e04040", "1px solid #450a0a", 8, SANS,
+              accent_fg="#200000")
 
 # Menu order: follow the desktop first, then the palettes.
 CHOICES: list[tuple[str, str]] = [(SYSTEM, "Follow System")] + [(t.key, t.label) for t in THEMES]
@@ -116,7 +123,7 @@ def on_colour(hex_colour: str) -> str:
 def css(theme: Theme) -> str:
     """GTK CSS that applies a palette over libadwaita's named colours."""
     t = theme
-    accent_fg = on_colour(t.accent)
+    accent_fg = t.accent_fg or on_colour(t.accent)
     return f"""
 @define-color accent_color {t.accent};
 @define-color accent_bg_color {t.accent};
@@ -149,4 +156,19 @@ toolbarview > .top-bar headerbar .dim-label {{ color: {t.header_fg}; opacity: 0.
 .mp-moon {{ color: {t.moon}; }}
 .mp-card-title {{ color: {t.accent}; }}
 progressbar.mp-cycle progress {{ background-color: {t.moon}; }}
+""" + (NIGHT_CSS if t is NIGHT else "")
+
+
+# libadwaita draws a few things in white or grey whatever the palette says; keep them red.
+NIGHT_CSS = f"""
+@define-color headerbar_shade_color {NIGHT.border};
+@define-color shade_color rgba(0, 0, 0, 0.6);
+@define-color success_color {NIGHT.accent};
+@define-color warning_color {NIGHT.accent};
+switch > slider, scale > trough > slider {{ background-color: {NIGHT.fg}; }}
+switch:checked {{ background-color: {NIGHT.border}; }}
+progressbar > trough, scale > trough, switch {{ background-color: {NIGHT.card}; }}
+selection, text selection {{ background-color: {NIGHT.border}; color: {NIGHT.fg}; }}
+*:focus-visible {{ outline-color: {NIGHT.border}; }}
+window.csd {{ outline-color: {NIGHT.border}; }}
 """

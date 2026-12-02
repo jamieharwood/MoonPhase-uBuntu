@@ -36,6 +36,7 @@ Orbitly shows tonight's Moon and what is happening in the sky, as a native GTK4 
 * Upcoming solstices, perihelion and aphelion
 * History charts of 35 metrics, with CSV export
 * Ten colour themes, or follow your desktop's light and dark style
+* Night mode: red on black, to keep your night vision while stargazing
 
 **Private by design**
 

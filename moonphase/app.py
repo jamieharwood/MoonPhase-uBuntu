@@ -35,6 +35,7 @@ class MoonPhaseApp(Adw.Application):
         self.set_accels_for_action("app.quit", ["<Ctrl>q"])
         self.set_accels_for_action("win.refresh", ["F5", "<Ctrl>r"])
         self.set_accels_for_action("win.preferences", ["<Ctrl>comma"])
+        self.set_accels_for_action("win.night", ["<Ctrl><Shift>n"])
 
     def do_activate(self):
         if not self.window:
