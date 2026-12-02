@@ -678,7 +678,9 @@ class MainWindow(Adw.ApplicationWindow):
             self._sync_moon_palette()
         else:
             manager.set_color_scheme(Adw.ColorScheme.FORCE_DARK if theme.dark else Adw.ColorScheme.FORCE_LIGHT)
-            self.theme_provider.load_from_data(themes.css(theme).encode())
+            # libadwaita 1.6+ (the snap's GNOME runtime) takes colours as CSS variables.
+            variables = (Adw.get_major_version(), Adw.get_minor_version()) >= (1, 6)
+            self.theme_provider.load_from_data(themes.css(theme, variables).encode())
             widgets.PALETTE.update(moon=themes.rgb(theme.moon), chart=themes.rgb(theme.accent),
                                    light=not theme.dark, glow=themes.moon_glow(theme.key, theme.dark))
         for icon in self.phase_icons:
