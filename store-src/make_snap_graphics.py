@@ -1,8 +1,9 @@
 """Renders the Snap Store icon, featured banner and screenshots into store/snap/.
 
 Run from the repo root:  python3 store-src/make_snap_graphics.py
-Inputs: the app's SVG icon, two raw window captures (store-src/capture-*.png, taken with
-`import -window` on X11) and the Barlow fonts (SIL OFL) also used by the Android watch face.
+Inputs: the app's SVG icon, raw window captures (store-src/capture-*.png, taken with
+`import -window` on X11: the overview and history in the default theme, plus the overview
+in three alternative themes) and the Barlow fonts (SIL OFL) also used by the Android watch face.
 """
 import math
 import random
@@ -114,3 +115,6 @@ if __name__ == "__main__":
     banner()
     screenshot("store-src/capture-overview.png", "screenshot-1-overview")
     screenshot("store-src/capture-history.png", "screenshot-2-history")
+    # The Snap Store takes up to five images; the rest show the colour themes.
+    for n, theme in enumerate(("classic", "neon", "mission"), start=3):
+        screenshot(f"store-src/capture-theme-{theme}.png", f"screenshot-{n}-theme-{theme}")

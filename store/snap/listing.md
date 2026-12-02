@@ -12,7 +12,7 @@ rebuilt with `python3 store-src/make_snap_graphics.py`.
 | Category | Science |
 | Second category | Education |
 | Video | (leave empty) |
-| Images | `screenshot-1-overview.png`, then `screenshot-2-history.png` |
+| Images | In order: `screenshot-1-overview.png`, `screenshot-2-history.png`, `screenshot-3-theme-classic.png`, `screenshot-4-theme-neon.png`, `screenshot-5-theme-mission.png` (the store's limit is five) |
 | Featured banner | `banner.png` (2160 × 720) |
 
 ### Summary (78 characters)
