@@ -69,6 +69,28 @@ BY_KEY = {t.key: t for t in THEMES}
 CHOICES: list[tuple[str, str]] = [(SYSTEM, "Follow System")] + [(t.key, t.label) for t in THEMES]
 
 
+# Halo colour around the animated moon (the web dashboard's --moon-glow). Themes not
+# listed have none there and use the plain light or dark fallback.
+MOON_GLOW: dict[str, tuple[int, int, int, float]] = {
+    "classic": (240, 230, 140, 0.5),
+    "sky": (94, 200, 239, 0.35),
+    "neon": (255, 46, 151, 0.35),
+    "indigo": (62, 198, 255, 0.3),
+    "copper": (224, 122, 61, 0.35),
+    "gold": (245, 197, 24, 0.45),
+}
+_GLOW_LIGHT = (90, 110, 140, 0.28)
+_GLOW_DARK = (240, 230, 140, 0.4)
+
+
+def moon_glow(key: str, dark: bool) -> tuple[float, float, float, float]:
+    """RGBA (0-1) for the animated moon's halo. 'system' uses the Classic glow when dark."""
+    if key not in BY_KEY:
+        key = "classic" if dark else ""
+    r, g, b, a = MOON_GLOW.get(key) or (_GLOW_DARK if dark else _GLOW_LIGHT)
+    return r / 255, g / 255, b / 255, a
+
+
 def get(key: str) -> Theme | None:
     """The palette for a key, or None for 'system' and unknown keys."""
     return BY_KEY.get(key)

@@ -16,6 +16,16 @@
   <url type="homepage">https://github.com/jamieharwood/MoonPhase-uBuntu</url>
   <content_rating type="oars-1.1"/>
   <releases>
+    <release version="1.2.0" date="2026-12-02">
+      <description>
+        <p>The animated Moon from the web dashboard.</p>
+        <ul>
+          <li>A slowly turning Moon with the live phase, a glowing halo and drifting stars</li>
+          <li>A rocket that lands at a moon base and takes off again</li>
+          <li>The halo follows the colour theme, and the Moon stays still when desktop animations are off</li>
+        </ul>
+      </description>
+    </release>
     <release version="1.1.1" date="2026-12-02">
       <description>
         <p>Packaging fix so the snap no longer needs a manual store review.</p>

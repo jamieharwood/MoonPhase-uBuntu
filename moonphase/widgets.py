@@ -3,11 +3,12 @@
 from __future__ import annotations
 
 import math
-import random
 from datetime import datetime
 
 import cairo
 import gi
+
+from . import moonart
 
 gi.require_version("Gtk", "4.0")
 gi.require_version("Graphene", "1.0")
@@ -17,8 +18,10 @@ TAU = 2 * math.pi
 
 DEFAULT_MOON_RGB = (0.93, 0.86, 0.62)
 DEFAULT_CHART_RGB = (0.21, 0.52, 0.89)
-# Colours the current theme gives the phase strip and the history chart.
-PALETTE = {"moon": DEFAULT_MOON_RGB, "chart": DEFAULT_CHART_RGB}
+DEFAULT_GLOW = (240 / 255, 230 / 255, 140 / 255, 0.5)
+# Colours the current theme gives the phase strip, the history chart and the animated moon
+# ("light" switches the moon's stars to dark ones, "glow" is its halo).
+PALETTE = {"moon": DEFAULT_MOON_RGB, "chart": DEFAULT_CHART_RGB, "light": False, "glow": DEFAULT_GLOW}
 
 
 class CairoWidget(Gtk.Widget):
@@ -53,31 +56,44 @@ class CairoWidget(Gtk.Widget):
 
 
 class MoonView(CairoWidget):
-    """A moon disc with craters, a terminator matching the phase fraction,
-    faint earthshine and a gently twinkling starfield."""
+    """The web dashboard's animated moon (see ``moonart``): a turning moon with the
+    current phase, a halo, drifting stars and a rocket landing at a moon base.
 
-    def __init__(self, size: int = 220):
-        super().__init__(size, size)
-        self.set_halign(Gtk.Align.CENTER)
+    Animates on the frame clock at about 30 fps while it is on screen, and shows a
+    still frame when the desktop has animations turned off."""
+
+    FRAME_MS = 33
+
+    def __init__(self, height: int = 200):
+        super().__init__(240, height)
+        self.set_hexpand(True)
         self.phase = 0.0
-        rnd = random.Random(42)
-        self._stars = [(rnd.random(), rnd.random(), rnd.uniform(0.4, 1.4), rnd.uniform(0, TAU))
-                       for _ in range(70)]
-        self._craters = [(-0.35, -0.30, 0.16), (0.30, -0.42, 0.10), (0.18, 0.05, 0.22),
-                         (-0.20, 0.38, 0.13), (0.48, 0.30, 0.09), (-0.55, 0.05, 0.08),
-                         (-0.05, -0.62, 0.07), (0.05, 0.62, 0.06)]
-        self._t = 0.0
-        self._timer = GLib.timeout_add(100, self._tick)
-        self.connect("unrealize", self._on_unrealize)
+        self._now = moonart.STILL_FRAME_MS
+        self._last = 0.0
+        self._tick_id = 0
+        self._settings = Gtk.Settings.get_default()
+        self._settings.connect("notify::gtk-enable-animations", lambda *_: self._sync_ticking())
+        self.connect("map", lambda *_: self._sync_ticking())
+        self.connect("unmap", lambda *_: self._sync_ticking())
 
-    def _on_unrealize(self, *_):
-        if self._timer:
-            GLib.source_remove(self._timer)
-            self._timer = 0
+    def _animate(self) -> bool:
+        return bool(self._settings.props.gtk_enable_animations)
 
-    def _tick(self):
-        self._t += 0.1
-        if self.get_mapped():
+    def _sync_ticking(self):
+        want = self.get_mapped() and self._animate()
+        if want and not self._tick_id:
+            self._tick_id = self.add_tick_callback(self._on_tick)
+        elif not want and self._tick_id:
+            self.remove_tick_callback(self._tick_id)
+            self._tick_id = 0
+            self._now = moonart.STILL_FRAME_MS
+            self.queue_draw()
+
+    def _on_tick(self, _widget, clock):
+        now = clock.get_frame_time() / 1000
+        if now - self._last >= self.FRAME_MS:
+            self._last = now
+            self._now = now
             self.queue_draw()
         return GLib.SOURCE_CONTINUE
 
@@ -86,54 +102,7 @@ class MoonView(CairoWidget):
         self.queue_draw()
 
     def draw(self, cr, w, h):
-        # Sky
-        cr.set_source_rgb(0.02, 0.04, 0.10)
-        _rounded(cr, 0, 0, w, h, 12)
-        cr.fill()
-        for x, y, r, ph in self._stars:
-            a = 0.35 + 0.65 * (0.5 + 0.5 * math.sin(self._t * 1.7 + ph))
-            cr.set_source_rgba(1, 1, 0.95, a)
-            cr.arc(x * w, y * h, r, 0, TAU)
-            cr.fill()
-
-        cx, cy = w / 2, h / 2
-        r = min(w, h) * 0.36
-        # Lit disc with maria / craters
-        cr.set_source_rgb(0.93, 0.90, 0.80)
-        cr.arc(cx, cy, r, 0, TAU)
-        cr.fill()
-        for dx, dy, cr_ in self._craters:
-            cr.set_source_rgba(0.62, 0.60, 0.55, 0.55)
-            cr.arc(cx + dx * r, cy + dy * r, cr_ * r, 0, TAU)
-            cr.fill()
-
-        # Shadow = disc minus lit region (even-odd fill)
-        p = self.phase
-        tx = math.cos(TAU * p)          # terminator x-scale: +1 new … -1 full
-        side = 1 if p < 0.5 else -1     # waxing lit on the right (N. hemisphere)
-        cr.new_path()
-        cr.arc(cx, cy, r, 0, TAU)
-        cr.close_path()
-        n = 64
-        for i in range(n + 1):           # limb: top -> bottom on lit side
-            t = -math.pi / 2 + math.pi * i / n
-            x, y = r * math.cos(t), r * math.sin(t)
-            fn = cr.move_to if i == 0 else cr.line_to
-            fn(cx + side * x, cy + y)
-        for i in range(n + 1):           # terminator: bottom -> top
-            t = math.pi / 2 - math.pi * i / n
-            x, y = tx * r * math.cos(t), r * math.sin(t)
-            cr.line_to(cx + side * x, cy + y)
-        cr.close_path()
-        cr.set_fill_rule(cairo.FILL_RULE_EVEN_ODD)
-        cr.set_source_rgba(0.03, 0.05, 0.10, 0.88)
-        cr.fill()
-        cr.set_fill_rule(cairo.FILL_RULE_WINDING)
-        # Soft glow
-        cr.set_source_rgba(1, 0.97, 0.85, 0.15)
-        cr.set_line_width(3)
-        cr.arc(cx, cy, r + 1.5, 0, TAU)
-        cr.stroke()
+        moonart.draw(cr, w, h, self.phase, self._now, PALETTE["light"], PALETTE["glow"])
 
 
 def _lit_path(cr, cx, cy, r, phase):
