@@ -12,7 +12,7 @@ rebuilt with `python3 store-src/make_snap_graphics.py`.
 | Category | Science |
 | Second category | Education |
 | Video | (leave empty) |
-| Images | In order: `screenshot-1-overview.png`, `screenshot-2-history.png`, `screenshot-3-theme-classic.png`, `screenshot-4-theme-neon.png`, `screenshot-5-theme-mission.png` (the store's limit is five) |
+| Images | In order: `screenshot-1-overview.png`, `screenshot-2-history.png`, `screenshot-3-night-mode.png`, `screenshot-4-mars.png`, `screenshot-5-catch-tower.png` (the store's limit is five) |
 | Featured banner | `banner.png` (2160 × 720) |
 
 ### Summary (78 characters)
@@ -37,6 +37,7 @@ Orbitly shows tonight's Moon and what is happening in the sky, as a native GTK4 
 * History charts of 35 metrics, with CSV export
 * Ten colour themes, or follow your desktop's light and dark style
 * Night mode: red on black, to keep your night vision while stargazing
+* Now and then the Moon's rocket flies around the window, visits a catch tower, or orbits and lands on Mars
 
 **Private by design**
 
