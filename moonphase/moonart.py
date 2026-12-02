@@ -634,3 +634,110 @@ def _tower_arms(cr, mx, base_y, h, arms, _now, arm_y):
         _hex(cr, "#2b313b")
         cr.fill()
         cr.restore()
+
+
+# ── Mars ─────────────────────────────────────────────────────────────────────
+# For the rocket's Mars trips (flight.MarsTrip): a rust-orange globe lit from the upper
+# left, with dark markings that turn with the planet, a polar cap and a thin atmosphere.
+
+def _mars_features():
+    rand = mulberry32(0x4D415253)          # "MARS"
+    # Broad dark regions, then smaller craters.
+    dark = [(rand() * TAU, (rand() - 0.5) * math.pi * 0.6, 0.16 + rand() * 0.18) for _ in range(7)]
+    craters = [(rand() * TAU, (rand() - 0.5) * math.pi * 0.8, 0.03 + rand() * 0.05) for _ in range(14)]
+    return dark, craters
+
+
+MARS_DARK, MARS_CRATERS = _mars_features()
+
+
+def draw_mars(cr, x: float, y: float, radius: float, appear: float, spin: float, night: bool = False):
+    """Mars at (x, y). ``appear`` (0–1) fades and grows it in; ``spin`` turns its markings."""
+    if appear <= 0:
+        return
+    global _NIGHT
+    _NIGHT = night
+    try:
+        cr.push_group()
+        _mars(cr, x, y, radius * (0.7 + 0.3 * appear), spin)
+        cr.pop_group_to_source()
+        cr.paint_with_alpha(appear)
+    finally:
+        _NIGHT = False
+
+
+def _mars(cr, x, y, r, spin):
+    # A faint atmosphere glow around the disc
+    glow = cairo.RadialGradient(x, y, r * 0.95, x, y, r * 1.18)
+    _stop(glow, 0, 255, 150, 100, 0.35)
+    _stop(glow, 1, 255, 150, 100, 0)
+    _circle(cr, x, y, r * 1.18)
+    cr.set_source(glow)
+    cr.fill()
+
+    cr.save()
+    _circle(cr, x, y, r)
+    cr.clip()
+    body = cairo.RadialGradient(x - r * 0.35, y - r * 0.35, r * 0.1, x, y, r)
+    _hex_stop(body, 0, "#f0a878")
+    _hex_stop(body, 0.55, "#c8653a")
+    _hex_stop(body, 1, "#7d3419")
+    cr.rectangle(x - r, y - r, 2 * r, 2 * r)
+    cr.set_source(body)
+    cr.fill()
+
+    def project(lon, lat):
+        lx = math.cos(lat) * math.sin(lon + spin)
+        ly = math.sin(lat)
+        z = math.cos(lat) * math.cos(lon + spin)
+        return x + lx * r, y - ly * r, z
+
+    for lon, lat, size in MARS_DARK:
+        px, py, pz = project(lon, lat)
+        if pz <= 0.05:
+            continue
+        cr.new_path()
+        _ellipse(cr, px, py, size * r * pz, size * r * 0.6, 0.3)
+        _rgba(cr, 95, 38, 18, 0.33)
+        cr.fill()
+    for lon, lat, size in MARS_CRATERS:
+        px, py, pz = project(lon, lat)
+        if pz <= 0.1:
+            continue
+        _circle(cr, px, py, size * r * pz)
+        _rgba(cr, 110, 48, 24, 0.35)
+        cr.fill()
+        _circle(cr, px - size * r * 0.25, py - size * r * 0.25, size * r * 0.5 * pz)
+        _rgba(cr, 255, 205, 170, 0.18)
+        cr.fill()
+
+    # Polar caps
+    cr.new_path()
+    _ellipse(cr, x + r * 0.05, y - r * 0.9, r * 0.42, r * 0.17)
+    _rgba(cr, 250, 244, 236, 0.88)
+    cr.fill()
+    cr.new_path()
+    _ellipse(cr, x - r * 0.05, y + r * 0.94, r * 0.25, r * 0.08)
+    _rgba(cr, 250, 244, 236, 0.6)
+    cr.fill()
+
+    # Night side to the lower right, and a darker limb
+    shade = cairo.LinearGradient(x - r * 0.3, y - r * 0.3, x + r, y + r)
+    _stop(shade, 0, 20, 8, 4, 0)
+    _stop(shade, 0.55, 20, 8, 4, 0.15)
+    _stop(shade, 1, 20, 8, 4, 0.7)
+    cr.rectangle(x - r, y - r, 2 * r, 2 * r)
+    cr.set_source(shade)
+    cr.fill()
+    limb = cairo.RadialGradient(x, y, r * 0.75, x, y, r)
+    _stop(limb, 0, 0, 0, 0, 0)
+    _stop(limb, 1, 40, 12, 4, 0.35)
+    cr.rectangle(x - r, y - r, 2 * r, 2 * r)
+    cr.set_source(limb)
+    cr.fill()
+    cr.restore()
+
+    _circle(cr, x, y, r)
+    _rgba(cr, 255, 190, 150, 0.35)
+    cr.set_line_width(1.0)
+    cr.stroke()

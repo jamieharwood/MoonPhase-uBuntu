@@ -5,9 +5,10 @@ takes it up and away from the moon, and comes back to the same point later, wher
 carries on with its descent to the pad. There are two kinds of outing:
 
 * ``Tour``: a random loop around the whole window.
-* ``TowerTrip``: a catch tower rises in the window's bottom-right corner; the rocket flies
-  over, hovers, descends between the tower's arms and is caught, waits, is let go, climbs
-  away and flies home while the tower sinks out of sight.
+* ``TowerTrip``: a catch tower rises in the window's bottom-right corner; the rocket is
+  caught by its arms, lowered onto the launch table, and launches from it to fly home.
+* ``MarsTrip``: Mars appears somewhere in the window; the rocket flies out, orbits it about
+  one and a half times (passing behind it on the far side) and flies home as Mars fades.
 
 Flight legs are Catmull-Rom splines travelled at a steady speed with an ease in and out. The
 nose follows the direction of travel, but its turn rate is limited, so it never spins round
@@ -34,8 +35,19 @@ SAMPLES = 480             # arc-length table resolution
 ANGLE_STEP_MS = 10        # tilt track resolution
 MAX_TURN_RATE = 5.0       # rad/s the nose may turn: about 10° a frame at 30 fps
 
+# The mix of outings
+OUTING_SHARES = (("tour", 0.35), ("tower", 0.35), ("mars", 0.30))
+
+# Mars trips
+MARS_ORBITS = 1.5         # laps round Mars
+MARS_ORBIT_POINTS = 12    # spline points per lap
+MARS_RX, MARS_RY = 1.75, 0.62   # the orbit's half-axes, in planet radii
+MARS_TILT = -0.26         # the orbit's tilt, radians
+MARS_FADE_MS = 1400       # Mars fading in at the start and out at the end
+ORBIT_SPEED = 130.0       # px/s round Mars: slower than cruising, so the orbit reads as one
+MARS_MAX_MS = 30000
+
 # Tower trips
-TOWER_CHANCE = 0.4        # share of outings that visit the catch tower
 HOVER_SHIPS = 3.2         # hover this many ship heights above the catch point
 DESCENT_MS = 2200         # landing burn down between the open arms
 CAUGHT_MS = 700           # held still once caught
@@ -64,6 +76,17 @@ class Pose:
     y: float
     angle: float          # radians, 0 = nose up, positive = clockwise (cairo's y-down rotation)
     thrust: float         # 0–1
+
+
+@dataclass(frozen=True)
+class MarsState:
+    """Mars during a trip: centre and radius in window coordinates, ``appear`` 0 (not there)
+    to 1 (fully there), and ``spin`` its rotation (radians) so its markings turn slowly."""
+    x: float
+    y: float
+    radius: float
+    appear: float
+    spin: float
 
 
 @dataclass(frozen=True)
@@ -152,6 +175,11 @@ class _Spline:
         f = 0.0 if s1 <= s0 else (s - s0) / (s1 - s0)
         return p0[0] + (p1[0] - p0[0]) * f, p0[1] + (p1[1] - p0[1]) * f
 
+    def arc_at(self, index):
+        """Distance along the path at its ``index``-th point (the path passes its points in
+        order, so this is exact even where it passes the same place twice)."""
+        return self._table[round(index / self._segments * SAMPLES)][0]
+
     def heading(self, s, default):
         """Direction of travel at arc length ``s`` (0 = up, clockwise positive)."""
         ahead = self.at(min(self.length, s + 30))
@@ -168,11 +196,13 @@ class _Segment:
     thrust: object        # (e, turn in rad per 100 ms) -> 0–1
 
 
-def _leg(spline: _Spline, duration, from_angle, to_angle):
+def _leg(spline: _Spline, duration, from_angle, to_angle, s_at=None):
     """A segment flying along ``spline``, easing in and out, with the nose blending from
-    ``from_angle`` to the direction of travel and, at the end, to ``to_angle``."""
-    def s_at(e):
-        return _smoothstep(e / duration) * spline.length
+    ``from_angle`` to the direction of travel and, at the end, to ``to_angle``. ``s_at``
+    maps time to distance along the spline (an even ease in and out when not given)."""
+    if s_at is None:
+        def s_at(e):
+            return _smoothstep(e / duration) * spline.length
 
     def angle(e):
         heading = spline.heading(s_at(e), from_angle)
@@ -242,6 +272,13 @@ class _Trip:
     def tower(self, elapsed_ms) -> TowerState | None:
         return None
 
+    def mars(self, elapsed_ms) -> MarsState | None:
+        return None
+
+    def behind(self, elapsed_ms) -> bool:
+        """Whether the rocket is on the far side of something and drawn behind it."""
+        return False
+
     def pose(self, elapsed_ms, live_end=None) -> Pose:
         """Where the rocket is ``elapsed_ms`` into the trip. ``live_end`` is where the loop now
         expects it back (the moon may have scrolled or bobbed since the trip began); the last
@@ -252,7 +289,7 @@ class _Trip:
         x, y = seg.pos(local)
         f = e / self._step
         i = min(int(f), len(self._angles) - 2)
-        angle = _lerp_angle(self._angles[i], self._angles[i + 1], f - i)
+        angle = _wrap(_lerp_angle(self._angles[i], self._angles[i + 1], f - i))   # -π..π: orbits add whole turns
         j = min(len(self._angles) - 1, i + max(1, round(100 / self._step)))
         turn = abs(_wrap(self._angles[j] - self._angles[i]))
         thrust = seg.thrust(local, turn)
@@ -383,6 +420,114 @@ class TowerTrip(_Trip):
         return TowerState(rise, arms, arm_y)
 
 
+def mars_spot(start, width, height, ship_h, rng: random.Random):
+    """A centre and radius for Mars: a random spot whose whole orbit fits in the window,
+    as far from ``start`` (the moon) as can be found."""
+    radius = max(1.6 * ship_h, min(2.4 * ship_h, 0.09 * min(width, height)))
+    # The tilted orbit's reach, plus room for the rocket itself.
+    reach_x = MARS_RX * radius + 1.2 * ship_h
+    reach_y = abs(math.sin(MARS_TILT)) * MARS_RX * radius + MARS_RY * radius + 1.2 * ship_h
+    lo_x, hi_x = reach_x, max(reach_x, width - reach_x)
+    lo_y, hi_y = reach_y, max(reach_y, height - reach_y)
+    want = 0.35 * math.hypot(width, height)
+    best = None
+    for _ in range(40):
+        c = (rng.uniform(lo_x, hi_x), rng.uniform(lo_y, hi_y))
+        if math.dist(c, start) >= want:
+            return c, radius
+        if best is None or math.dist(c, start) > math.dist(best, start):
+            best = c
+    return best, radius
+
+
+class MarsTrip(_Trip):
+    """Out to Mars, about one and a half laps round it, and home again, all as one smooth
+    path: the orbit is part of the flight, so the rocket never stops to change course."""
+
+    BEND_FROM = 0.85
+
+    def __init__(self, start, width, height, ship_h, rng: random.Random | None = None,
+                 spot: tuple[tuple[float, float], float] | None = None):
+        rng = rng or random.Random()
+        (mx, my), r = spot or mars_spot(start, width, height, ship_h, rng)
+        self.centre, self.radius = (mx, my), r
+        self._dir = rng.choice((-1, 1))
+        rx, ry = MARS_RX * r, MARS_RY * r
+        # Join the orbit on the side facing home, so the leg in is short and curves on.
+        theta0 = math.atan2((start[1] - my) / ry, (start[0] - mx) / rx)
+        n = round(MARS_ORBITS * MARS_ORBIT_POINTS)
+        self._orbit = [self._on_orbit(theta0 + self._dir * 2 * math.pi * k / MARS_ORBIT_POINTS)
+                       for k in range(n + 1)]
+        via_out = ((start[0] + self._orbit[0][0]) / 2 + rng.uniform(-0.1, 0.1) * width,
+                   (start[1] + self._orbit[0][1]) / 2 + rng.uniform(-0.1, 0.1) * height)
+        via_back = ((start[0] + self._orbit[-1][0]) / 2 + rng.uniform(-0.1, 0.1) * width,
+                    (start[1] + self._orbit[-1][1]) / 2 + rng.uniform(-0.1, 0.1) * height)
+        spline = _Spline([start, via_out] + self._orbit + [via_back, start])
+        self.length = spline.length
+        s_in = spline.arc_at(2)                       # start, via_out, then the orbit
+        s_out = spline.arc_at(2 + len(self._orbit) - 1)
+        times, duration = self._timetable(spline.length, s_in, s_out)
+
+        def s_at(e):
+            """Distance along the path at time ``e`` (from the speed profile's timetable)."""
+            lo, hi = 0, len(times) - 1
+            while lo < hi - 1:
+                mid = (lo + hi) // 2
+                if times[mid][0] < e:
+                    lo = mid
+                else:
+                    hi = mid
+            (t0, a), (t1, b) = times[lo], times[hi]
+            return a if t1 <= t0 else a + (b - a) * (e - t0) / (t1 - t0)
+
+        super().__init__(start, [_leg(spline, duration, LOOP_ANGLE, LOOP_ANGLE, s_at)])
+        self._orbit_from = self._time_at(times, s_in)
+        self._orbit_to = self._time_at(times, s_out)
+
+    @staticmethod
+    def _timetable(length, s_in, s_out, step=4.0):
+        """(time, distance) pairs for a speed profile: cruising on the legs, ORBIT_SPEED
+        round Mars with a smooth change either side, and a gentle start and finish."""
+        blend, ramp = 140.0, 160.0
+        out, t, s = [(0.0, 0.0)], 0.0, 0.0
+        while s < length:
+            into = _smoothstep((s - (s_in - blend)) / blend)
+            leaving = _smoothstep((s - s_out) / blend)
+            v = SPEED + (ORBIT_SPEED - SPEED) * (into - leaving)
+            v *= max(0.12, min(_smoothstep(s / ramp), _smoothstep((length - s) / ramp)))
+            ds = min(step, length - s)
+            t += ds / v * 1000
+            s += ds
+            out.append((t, s))
+        return out, t
+
+    @staticmethod
+    def _time_at(times, s_target):
+        return min(times, key=lambda ts: abs(ts[1] - s_target))[0]
+
+    def _on_orbit(self, theta):
+        rx, ry = MARS_RX * self.radius, MARS_RY * self.radius
+        x, y = rx * math.cos(theta), ry * math.sin(theta)
+        c, s = math.cos(MARS_TILT), math.sin(MARS_TILT)
+        return self.centre[0] + x * c - y * s, self.centre[1] + x * s + y * c
+
+    def mars(self, elapsed_ms) -> MarsState:
+        e = elapsed_ms
+        gone_from = self._orbit_to + 1200
+        appear = min(_smoothstep(e / MARS_FADE_MS), 1 - _smoothstep((e - gone_from) / MARS_FADE_MS))
+        return MarsState(self.centre[0], self.centre[1], self.radius, max(0.0, appear), e / 9000)
+
+    def behind(self, elapsed_ms) -> bool:
+        """On the far half of the orbit (the upper half of the tilted ellipse, seen from
+        slightly above), the rocket passes behind Mars."""
+        if not (self._orbit_from - 300 <= elapsed_ms <= self._orbit_to + 300):
+            return False
+        p = self.pose(elapsed_ms)
+        dx, dy = p.x - self.centre[0], p.y - self.centre[1]
+        c, s = math.cos(-MARS_TILT), math.sin(-MARS_TILT)
+        return dx * s + dy * c < 0
+
+
 class Schedule:
     """When the next outing may start, in ms of time spent with the rocket at home."""
 
@@ -398,6 +543,11 @@ class Schedule:
     def flown(self, home_ms: float):
         self.due_at = home_ms + self.rng.uniform(*self.gap_ms)
 
-    def tower_next(self) -> bool:
-        """Whether the next outing visits the catch tower."""
-        return self.rng.random() < TOWER_CHANCE
+    def next_kind(self) -> str:
+        """The next outing: "tour", "tower" or "mars", picked at random by OUTING_SHARES."""
+        r = self.rng.random()
+        for kind, share in OUTING_SHARES:
+            if r < share:
+                return kind
+            r -= share
+        return OUTING_SHARES[-1][0]
