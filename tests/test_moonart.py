@@ -94,6 +94,20 @@ class NightMode(unittest.TestCase):
         r, g, b, _ = pixel(surf, W // 2, H // 2 - 20)
         self.assertGreater(g, 100)
 
+    def test_css_variables_for_newer_libadwaita(self):
+        # libadwaita 1.6+ (the snap's runtime) reads CSS variables, 1.5 named colours.
+        for theme in themes.THEMES + [themes.NIGHT]:
+            old, new = themes.css(theme), themes.css(theme, variables=True)
+            self.assertNotIn(":root", old)
+            for name, value in themes.named_colours(theme).items():
+                self.assertIn(f"@define-color {name} {value};", old)
+                self.assertIn(f"@define-color {name} {value};", new)
+                self.assertIn(f"--{name.replace('_', '-')}: {value};", new)
+        night = themes.css(themes.NIGHT, variables=True)
+        for var in ("--window-fg-color: #e04040;", "--window-bg-color: #000000;", "--accent-fg-color: #200000;",
+                    "--card-fg-color: #e04040;", "--view-fg-color: #e04040;"):
+            self.assertIn(var, night)
+
     def test_palette(self):
         css = themes.css(themes.NIGHT)
         self.assertIn("@define-color accent_fg_color #200000;", css)

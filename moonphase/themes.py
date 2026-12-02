@@ -120,32 +120,54 @@ def on_colour(hex_colour: str) -> str:
     return "#000000" if _luminance(hex_colour) > 0.4 else "#ffffff"
 
 
-def css(theme: Theme) -> str:
-    """GTK CSS that applies a palette over libadwaita's named colours."""
+def named_colours(theme: Theme) -> dict[str, str]:
+    """libadwaita's named colours for a palette, by their libadwaita 1.5 names."""
     t = theme
-    accent_fg = t.accent_fg or on_colour(t.accent)
-    return f"""
-@define-color accent_color {t.accent};
-@define-color accent_bg_color {t.accent};
-@define-color accent_fg_color {accent_fg};
-@define-color destructive_color {t.red};
-@define-color destructive_bg_color {t.red};
-@define-color error_color {t.red};
-@define-color window_bg_color {t.bg};
-@define-color window_fg_color {t.fg};
-@define-color view_bg_color {t.bg};
-@define-color view_fg_color {t.fg};
-@define-color headerbar_bg_color {t.header_bg};
-@define-color headerbar_fg_color {t.header_fg};
-@define-color headerbar_backdrop_color {t.header_bg};
-@define-color headerbar_border_color {t.border};
-@define-color card_bg_color {t.card};
-@define-color card_fg_color {t.fg};
-@define-color card_shade_color {t.border};
-@define-color dialog_bg_color {t.card};
-@define-color dialog_fg_color {t.fg};
-@define-color popover_bg_color {t.card};
-@define-color popover_fg_color {t.fg};
+    colours = {
+        "accent_color": t.accent,
+        "accent_bg_color": t.accent,
+        "accent_fg_color": t.accent_fg or on_colour(t.accent),
+        "destructive_color": t.red,
+        "destructive_bg_color": t.red,
+        "error_color": t.red,
+        "window_bg_color": t.bg,
+        "window_fg_color": t.fg,
+        "view_bg_color": t.bg,
+        "view_fg_color": t.fg,
+        "headerbar_bg_color": t.header_bg,
+        "headerbar_fg_color": t.header_fg,
+        "headerbar_backdrop_color": t.header_bg,
+        "headerbar_border_color": t.border,
+        "card_bg_color": t.card,
+        "card_fg_color": t.fg,
+        "card_shade_color": t.border,
+        "dialog_bg_color": t.card,
+        "dialog_fg_color": t.fg,
+        "popover_bg_color": t.card,
+        "popover_fg_color": t.fg,
+    }
+    if t is NIGHT:
+        colours.update(headerbar_shade_color=t.border, shade_color="rgba(0, 0, 0, 0.6)",
+                       success_color=t.accent, warning_color=t.accent)
+    return colours
+
+
+def css(theme: Theme, variables: bool = False) -> str:
+    """GTK CSS that applies a palette over libadwaita's colours.
+
+    libadwaita 1.5 takes them as named colours (``@define-color window_fg_color``); 1.6 and
+    later take CSS variables (``--window-fg-color``) and mostly ignore the named colours.
+    ``variables`` adds the variables too; pass it for libadwaita 1.6+ only, since GTK before
+    4.16 doesn't parse them. (The snap's GNOME runtime has a newer libadwaita than the
+    desktop it runs on, so both are needed.)"""
+    t = theme
+    colours = named_colours(t)
+    named = "\n".join(f"@define-color {name} {value};" for name, value in colours.items())
+    custom = ""
+    if variables:
+        custom = ":root {\n" + "\n".join(
+            f"  --{name.replace('_', '-')}: {value};" for name, value in colours.items()) + "\n}\n"
+    return named + "\n" + custom + f"""
 window, window * {{ font-family: {t.font}; }}
 toolbarview > .top-bar, toolbarview > .top-bar headerbar, headerbar {{
   background-color: {t.header_bg}; color: {t.header_fg}; box-shadow: none; }}
@@ -161,10 +183,6 @@ progressbar.mp-cycle progress {{ background-color: {t.moon}; }}
 
 # libadwaita draws a few things in white or grey whatever the palette says; keep them red.
 NIGHT_CSS = f"""
-@define-color headerbar_shade_color {NIGHT.border};
-@define-color shade_color rgba(0, 0, 0, 0.6);
-@define-color success_color {NIGHT.accent};
-@define-color warning_color {NIGHT.accent};
 switch > slider, scale > trough > slider {{ background-color: {NIGHT.fg}; }}
 switch:checked {{ background-color: {NIGHT.border}; }}
 progressbar > trough, scale > trough, switch {{ background-color: {NIGHT.card}; }}
