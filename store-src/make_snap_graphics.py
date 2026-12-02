@@ -2,8 +2,9 @@
 
 Run from the repo root:  python3 store-src/make_snap_graphics.py
 Inputs: the app's SVG icon, raw window captures (store-src/capture-*.png, taken with
-`import -window` on X11: the overview and history in the default theme, plus the overview
-in three alternative themes) and the Barlow fonts (SIL OFL) also used by the Android watch face.
+`import -window` on X11 of the app running in the snap's own GNOME runtime: the overview and
+history in the default theme, night mode, a Mars landing in Classic and a catch-tower visit
+in Neon) and the Barlow fonts (SIL OFL) also used by the Android watch face.
 """
 import math
 import random
@@ -115,6 +116,8 @@ if __name__ == "__main__":
     banner()
     screenshot("store-src/capture-overview.png", "screenshot-1-overview")
     screenshot("store-src/capture-history.png", "screenshot-2-history")
-    # The Snap Store takes up to five images; the rest show the colour themes.
-    for n, theme in enumerate(("classic", "neon", "mission"), start=3):
-        screenshot(f"store-src/capture-theme-{theme}.png", f"screenshot-{n}-theme-{theme}")
+    # The Snap Store takes up to five images; the rest show night mode and the rocket's
+    # outings (in the Classic and Neon themes).
+    screenshot("store-src/capture-night.png", "screenshot-3-night-mode")
+    screenshot("store-src/capture-mars.png", "screenshot-4-mars")
+    screenshot("store-src/capture-tower.png", "screenshot-5-catch-tower")
