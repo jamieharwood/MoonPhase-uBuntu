@@ -1,7 +1,7 @@
 name: orbitly # snap names are lowercase; register it with 'snapcraft register orbitly'
 title: Orbitly
 base: core24
-version: '1.1.0'
+version: '1.1.1'
 license: MIT
 contact: https://github.com/jamieharwood/MoonPhase-uBuntu/issues
 summary: Moon phase, sunrise and sunset, aurora alerts, the ISS and planets at a glance
@@ -40,18 +40,8 @@ apps:
     extensions: [gnome]
     plugs:
       - network # live feeds (NOAA, JPL Horizons, TLEs, people in space) and the optional Awtrix push
-    slots:
-      - dbus-orbitly
     environment:
       PYTHONPATH: $SNAP/app:$SNAP/usr/lib/python3/dist-packages
-
-# GTK registers the app on the session bus under its application ID; a strict snap may
-# only own that name if it declares it here.
-slots:
-  dbus-orbitly:
-    interface: dbus
-    bus: session
-    name: io.github.jamieharwood.MoonPhase
 
 parts:
   # PyGObject and pycairo from the Ubuntu archive, for core24's Python 3.12.

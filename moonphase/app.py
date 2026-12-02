@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import logging
+import os
 import sys
 
 import gi
@@ -17,7 +18,13 @@ from .config import APP_ID  # noqa: E402
 
 class MoonPhaseApp(Adw.Application):
     def __init__(self):
-        super().__init__(application_id=APP_ID, flags=Gio.ApplicationFlags.DEFAULT_FLAGS)
+        flags = Gio.ApplicationFlags.DEFAULT_FLAGS
+        if os.environ.get("SNAP"):
+            # A strict snap may only own a session bus name it declares as a dbus slot, and
+            # declaring one sends every upload to manual store review. Run without claiming
+            # the application ID instead (each launch opens its own window).
+            flags = Gio.ApplicationFlags.NON_UNIQUE
+        super().__init__(application_id=APP_ID, flags=flags)
         self.window = None
         about = Gio.SimpleAction.new("about", None)
         about.connect("activate", self._about)
