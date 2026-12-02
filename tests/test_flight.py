@@ -229,7 +229,7 @@ class MarsTrips(unittest.TestCase):
             for px, py in t._orbit:
                 self.assertTrue(0 <= px <= W and 0 <= py <= H, (seed, px, py))
 
-    def test_orbits_one_and_a_half_times(self):
+    def test_orbits_one_to_one_and_a_half_times(self):
         for seed in range(10):
             t = self.trip(seed)
             prev, swept = None, 0.0
@@ -239,7 +239,8 @@ class MarsTrips(unittest.TestCase):
                 if prev is not None:
                     swept += flight._wrap(a - prev)
                 prev = a
-            self.assertAlmostEqual(abs(math.degrees(swept)), 360 * flight.MARS_ORBITS, delta=15)
+            self.assertTrue(360 * flight.MARS_ORBITS[0] - 20 <= abs(math.degrees(swept))
+                            <= 360 * flight.MARS_ORBITS[1] + 20, (seed, math.degrees(swept)))
 
     def test_orbit_is_slower_than_cruising(self):
         t = self.trip(3)
@@ -260,7 +261,8 @@ class MarsTrips(unittest.TestCase):
         t = self.trip(1)
         self.assertEqual(t.mars(0).appear, 0.0)
         self.assertEqual(t.mars(t._orbit_from).appear, 1.0)
-        self.assertEqual(t.mars(t._orbit_to).appear, 1.0)
+        for e in range(int(t._orbit_to), int(t._depart_at), 200):          # there while it lands
+            self.assertEqual(t.mars(e).appear, 1.0)
         self.assertEqual(t.mars(t.duration_ms).appear, 0.0)
         self.assertGreater(t.mars(5000).spin, t.mars(1000).spin)          # it turns
 
@@ -275,6 +277,51 @@ class MarsTrips(unittest.TestCase):
                                          flight.MAX_TURN_RATE * 0.033 + 1e-9, (w, h, seed, ms))
                     self.assertTrue(-1 <= p.x <= w + 1 and -1 <= p.y <= h + 1, (w, h, seed, ms, p))
                     prev = p
+
+    def test_lands_standing_on_the_surface_with_the_engine_off(self):
+        for seed in range(10):
+            t = self.trip(seed)
+            h = self.SHIP
+            for e in range(math.ceil(t._land_at), int(t._launch_at), 100):
+                p = t.pose(e)
+                self.assertAlmostEqual(p.x, t.landing[0], places=3)
+                self.assertAlmostEqual(p.y, t.landing[1], places=3)
+                self.assertAlmostEqual(p.angle, t.tilt, places=6)
+                self.assertEqual(p.thrust, 0.0)
+                self.assertFalse(t.behind(e))
+            # Standing straight out from the surface, its base on the ground.
+            ux, uy = math.sin(t.tilt), -math.cos(t.tilt)
+            base = (t.landing[0] - ux * flight.ROCKET_BASE * h, t.landing[1] - uy * flight.ROCKET_BASE * h)
+            self.assertAlmostEqual(math.dist(base, t.centre), t.radius, places=6)
+            self.assertLess(abs(t.tilt), math.radians(40))       # near the top of the planet
+
+    def test_lands_and_takes_off_along_the_same_line(self):
+        t = self.trip(4)
+        ux, uy = math.sin(t.tilt), -math.cos(t.tilt)
+        for start, stop in ((t._descend_at, t._land_at), (t._launch_at, t._depart_at)):
+            for e in range(math.ceil(start), int(stop), 50):
+                p = t.pose(e)
+                # On the line through the landing site, straight out from Mars.
+                off = (p.x - t.landing[0]) * uy - (p.y - t.landing[1]) * ux
+                self.assertAlmostEqual(off, 0.0, places=3)
+                self.assertAlmostEqual(p.angle, t.tilt, places=3)
+        self.assertGreater(min(t.pose(e).thrust for e in range(math.ceil(t._descend_at), int(t._land_at), 50)), 0.7)
+        self.assertGreater(t.pose(t._launch_at + flight.IGNITION_MS + 100).thrust, 0.9)
+
+    def test_orbit_ends_clear_of_the_disc(self):
+        for seed in range(15):
+            t = self.trip(seed)
+            end = t._orbit[-1]
+            self.assertGreater(math.dist(end, t.centre), 1.3 * t.radius, seed)
+
+    def test_never_pulled_off_mars_by_a_moved_moon(self):
+        t = self.trip(2)
+        live = (START[0] + 50, START[1] + 80)
+        for e in (t._land_at + 500, t._launch_at + 1000):
+            self.assertEqual(t.pose(e, live_end=live), t.pose(e))
+        end = t.pose(t.duration_ms, live_end=live)
+        self.assertAlmostEqual(end.x, live[0], places=6)
+        self.assertAlmostEqual(end.y, live[1], places=6)
 
     def test_other_outings_have_no_mars(self):
         self.assertIsNone(tour(1).mars(1000))
