@@ -22,7 +22,7 @@ Other features:
 
 - **Units**: AU, km or miles (the header dropdown) for Solar System and Deep Space distances. Near-Earth values (the Moon, orbit altitudes, James Webb) are always in km or miles, never AU.
 - **Themes** (main menu → *Theme*): follow the desktop, or pick one of ten palettes from the web dashboard (Classic, Light, Monochrome, Mission Blue, Sky, Neon, Daylight, Indigo, Copper, Gold).
-- **Rocket tours** (on by default; *Preferences → Display*): now and then the moon base's rocket keeps going when it takes off, flies a random loop around the whole window and comes back to land. Sometimes a catch tower rises in the bottom-right corner instead: the rocket is caught by its arms, lowered onto the launch table, and launches from it to fly home while the tower sinks out of sight. Or Mars appears somewhere in the window, and the rocket orbits it one and a half times, passing behind the planet on the far side, before flying home as Mars fades. It flies on a layer that never takes clicks, and stays home when the moon is hidden or desktop animations are off.
+- **Rocket tours** (on by default; *Preferences → Display*): now and then the moon base's rocket keeps going when it takes off, flies a random loop around the whole window and comes back to land. Sometimes a catch tower rises in the bottom-right corner instead: the rocket is caught by its arms, lowered onto the launch table, and launches from it to fly home while the tower sinks out of sight. Or Mars appears somewhere in the window: the rocket orbits it, passing behind the planet on the far side, lands on its surface, takes off again and flies home as Mars fades. It flies on a layer that never takes clicks, and stays home when the moon is hidden or desktop animations are off.
 - **Night mode** (main menu, *Preferences* or <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>N</kbd>): red on black for stargazing, as in the Android app. It replaces the theme, draws the Moon in red and hides the colour emoji, so no green or blue light reaches dark-adapted eyes.
 - **Refresh**: the button, <kbd>F5</kbd> or <kbd>Ctrl</kbd>+<kbd>R</kbd>. Calculated values update every minute. Live feeds are re-fetched every 15 minutes and at 00:01 and 12:01 UTC, as in the original. Cached results are kept (Kp for 15 minutes, James Webb for 1 hour, LEO for 6 hours).
 - **Desktop notifications** for geomagnetic storms (Kp ≥ 5) and for the full moon tonight or tomorrow, at most once every 6 hours per alert.
@@ -77,8 +77,8 @@ cd MoonPhase-uBuntu
 ### Option 3: Debian package
 
 ```bash
-packaging/build-deb.sh                                  # → dist/moonphase-ubuntu_1.5.0_all.deb
-sudo apt install ./dist/moonphase-ubuntu_1.5.0_all.deb
+packaging/build-deb.sh                                  # → dist/moonphase-ubuntu_1.6.0_all.deb
+sudo apt install ./dist/moonphase-ubuntu_1.6.0_all.deb
 moonphase-ubuntu                                        # or launch "MoonPhase" from the app grid
 ```
 
