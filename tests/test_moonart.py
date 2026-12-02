@@ -8,7 +8,7 @@ sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
 
 import cairo  # noqa: E402
 
-from moonphase import moonart, themes  # noqa: E402
+from moonphase import flight, moonart, themes  # noqa: E402
 
 W, H = 240, 200
 
@@ -103,6 +103,62 @@ class NightMode(unittest.TestCase):
         for colour in (themes.NIGHT.bg, themes.NIGHT.card, themes.NIGHT.fg, themes.NIGHT.accent):
             r, g, b = themes.rgb(colour)
             self.assertGreaterEqual(r, max(g, b) * 2)
+
+
+class RocketTours(unittest.TestCase):
+    def frame(self, **kw):
+        surf = cairo.ImageSurface(cairo.FORMAT_ARGB32, W, H)
+        moonart.draw(cairo.Context(surf), W, H, 0.3, 5000, False, themes.moon_glow("classic", True), **kw)
+        surf.flush()
+        return bytes(surf.get_data())
+
+    def test_rocket_away_leaves_the_pad_empty(self):
+        # Mid-descent, the rocket is in the frame; away on a tour, it isn't.
+        home = self.frame(loop_now=4300)
+        away = self.frame(loop_now=4300, rocket_away=True)
+        self.assertNotEqual(home, away)
+        self.assertEqual(away, self.frame(loop_now=9800, rocket_away=True))  # loop time no longer matters
+
+    def test_loop_clock_is_separate(self):
+        self.assertEqual(self.frame(), self.frame(loop_now=5000))
+        self.assertNotEqual(self.frame(loop_now=5000), self.frame(loop_now=4000))
+
+    def test_launch_point_is_where_the_loop_starts_and_ends(self):
+        for now in (0, 3333, 9000):
+            fx, fy = moonart.launch_point(W, H, now)
+            for t in (0.0, 1.0):
+                x, y, angle, thrust = moonart.landing_pose(t, 100, fx, fy, 150, moonart.ship_height(W, H))
+                self.assertEqual((x, y), (fx, fy))
+                self.assertEqual((angle, thrust), (flight.LOOP_ANGLE, flight.LOOP_THRUST))
+
+    def test_lone_rocket_in_night_mode_is_red(self):
+        surf = cairo.ImageSurface(cairo.FORMAT_ARGB32, 80, 120)
+        moonart.draw_rocket(cairo.Context(surf), 40, 40, 34, 0.0, 1.0, 1234, night=True)
+        surf.flush()
+        data = surf.get_data()
+        self.assertTrue(any(data[i + 2] for i in range(0, len(data), 4)))      # something drawn
+        self.assertFalse(any(data[i] or data[i + 1] for i in range(0, len(data), 4)))
+
+
+class CatchTower(unittest.TestCase):
+    def render(self, part, arms, night=False):
+        surf = cairo.ImageSurface(cairo.FORMAT_ARGB32, 220, 200)
+        tower = flight.tower_for(220, 200, 33)
+        moonart.draw_tower(cairo.Context(surf), tower.mast_x, tower.base_y, 33, arms, 1000, night, part)
+        surf.flush()
+        return bytes(surf.get_data())
+
+    def test_parts_and_arms(self):
+        self.assertTrue(any(self.render("back", 0)))
+        self.assertTrue(any(self.render("front", 0)))
+        self.assertNotEqual(self.render("front", 0), self.render("front", 1))   # arms move
+        self.assertEqual(self.render("back", 0), self.render("back", 1))        # the mast doesn't
+
+    def test_night_mode_is_red(self):
+        for part in ("back", "front"):
+            data = self.render(part, 0.5, night=True)
+            self.assertTrue(any(data[i + 2] for i in range(0, len(data), 4)))
+            self.assertFalse(any(data[i] or data[i + 1] for i in range(0, len(data), 4)), part)
 
 
 class Glow(unittest.TestCase):

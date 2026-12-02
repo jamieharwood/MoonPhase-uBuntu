@@ -8,7 +8,7 @@ from datetime import datetime
 import cairo
 import gi
 
-from . import moonart
+from . import flight, moonart
 
 gi.require_version("Gtk", "4.0")
 gi.require_version("Graphene", "1.0")
@@ -61,7 +61,11 @@ class MoonView(CairoWidget):
     current phase, a halo, drifting stars and a rocket landing at a moon base.
 
     Animates on the frame clock at about 30 fps while it is on screen, and shows a
-    still frame when the desktop has animations turned off."""
+    still frame when the desktop has animations turned off.
+
+    With a ``FlightLayer`` attached, the rocket now and then keeps going when its landing
+    loop takes it up and away from the moon, tours the whole window (see ``flight``) and
+    comes back to land. The loop waits for it, and the pad stays empty meanwhile."""
 
     FRAME_MS = 33
 
@@ -72,10 +76,30 @@ class MoonView(CairoWidget):
         self._now = moonart.STILL_FRAME_MS
         self._last = 0.0
         self._tick_id = 0
+        # Window tours
+        self.tours_enabled = True
+        self._layer: FlightLayer | None = None
+        self._viewport: Gtk.Widget | None = None
+        self._schedule = flight.Schedule()
+        self._home_ms = 0.0          # time spent with the rocket at home, for the schedule
+        self._loop_offset = 0.0      # landing-loop clock = now - offset while at home
+        self._tour: flight.Tour | flight.TowerTrip | None = None
+        self.force_tower: bool | None = None   # tests and demos: force (or rule out) the next tower trip
+        self._tour_start = 0.0
+        self._tour_loop = 0.0        # the loop waits here (a whole number of loops) during a tour
         self._settings = Gtk.Settings.get_default()
         self._settings.connect("notify::gtk-enable-animations", lambda *_: self._sync_ticking())
         self.connect("map", lambda *_: self._sync_ticking())
         self.connect("unmap", lambda *_: self._sync_ticking())
+
+    def attach_flight(self, layer: "FlightLayer", viewport: Gtk.Widget):
+        """Let the rocket tour ``layer`` (a see-through layer over the window). Tours only
+        start while the launch point is inside ``viewport`` (the scrolled dashboard)."""
+        self._layer, self._viewport = layer, viewport
+
+    @property
+    def touring(self) -> bool:
+        return self._tour is not None
 
     def _animate(self) -> bool:
         return bool(self._settings.props.gtk_enable_animations)
@@ -87,23 +111,185 @@ class MoonView(CairoWidget):
         elif not want and self._tick_id:
             self.remove_tick_callback(self._tick_id)
             self._tick_id = 0
+            self._end_tour(self._now)
             self._now = moonart.STILL_FRAME_MS
+            self._loop_offset = 0.0
             self.queue_draw()
 
     def _on_tick(self, _widget, clock):
         now = clock.get_frame_time() / 1000
         if now - self._last >= self.FRAME_MS:
+            prev = self._now if self._last else now
             self._last = now
             self._now = now
+            self._fly(prev, now)
             self.queue_draw()
         return GLib.SOURCE_CONTINUE
+
+    # ── Window tours ─────────────────────────────────────────────────────────
+
+    def _to_layer(self, x, y, target=None):
+        target = target or self._layer
+        p = Graphene.Point()
+        p.x, p.y = x, y
+        ok, out = self.compute_point(target, p)
+        return (out.x, out.y) if ok else None
+
+    def _fly(self, prev, now):
+        if self._tour is not None:
+            elapsed = now - self._tour_start
+            w, h = self.get_width(), self.get_height()
+            live_end = self._to_layer(*moonart.launch_point(w, h, now))
+            if live_end is None or self._tour.done(elapsed):
+                self._end_tour(now)
+                return
+            pose = self._tour.pose(elapsed, live_end)
+            tower = self._tour.tower(elapsed)
+            self._layer.show(pose, moonart.ship_height(w, h), now, PALETTE["night"],
+                             (self._tour.tower_spot, tower) if tower else None)
+            return
+
+        self._home_ms += min(now - prev, 100)
+        if not (self.tours_enabled and self._layer and self._schedule.due(self._home_ms)):
+            return
+        loop, before = now - self._loop_offset, prev - self._loop_offset
+        if int(loop // moonart.LANDING_LOOP_MS) == int(before // moonart.LANDING_LOOP_MS):
+            return  # leave only as the loop sends the rocket away from the moon
+        w, h = self.get_width(), self.get_height()
+        lx, ly = moonart.launch_point(w, h, now)
+        start = self._to_layer(lx, ly)
+        seen = self._to_layer(lx, ly, self._viewport)
+        vw, vh = self._viewport.get_width(), self._viewport.get_height()
+        lw, lh = self._layer.get_width(), self._layer.get_height()
+        ship = moonart.ship_height(w, h)
+        if start is None or seen is None or not (0 <= seen[0] <= vw and 0 <= seen[1] <= vh) \
+                or lw < 4 * ship or lh < 4 * ship:
+            return  # the moon is scrolled out of sight or the window is too small: try next loop
+        tower = self.force_tower if self.force_tower is not None else self._schedule.tower_next()
+        self.force_tower = None
+        if tower and lw >= 10 * ship and lh >= 7 * ship:
+            self._tour = flight.TowerTrip(start, lw, lh, flight.tower_for(lw, lh, ship))
+        else:
+            self._tour = flight.Tour(start, lw, lh, margin=1.4 * ship)
+        self._tour_start = now
+        self._tour_loop = (loop // moonart.LANDING_LOOP_MS) * moonart.LANDING_LOOP_MS
+
+    def _end_tour(self, now):
+        if self._tour is None:
+            return
+        self._tour = None
+        self._loop_offset = now - self._tour_loop   # the loop carries on with its descent
+        self._schedule.flown(self._home_ms)
+        if self._layer:
+            self._layer.clear()
 
     def set_phase(self, fraction: float):
         self.phase = fraction % 1.0
         self.queue_draw()
 
     def draw(self, cr, w, h):
-        moonart.draw(cr, w, h, self.phase, self._now, PALETTE["light"], PALETTE["glow"], PALETTE["night"])
+        loop_now = self._tour_loop if self._tour else self._now - self._loop_offset
+        moonart.draw(cr, w, h, self.phase, self._now, PALETTE["light"], PALETTE["glow"], PALETTE["night"],
+                     loop_now=loop_now, rocket_away=self._tour is not None)
+
+
+class FlightLayer(Gtk.Widget):
+    """A see-through layer over the whole window that the rocket flies across on its outings,
+    with the catch tower in the bottom-right corner during tower trips.
+    It never takes input, so clicks, scrolling and selection reach the dashboard beneath.
+
+    Only the rocket is drawn (into a small texture); GTK moves and rotates it, so a frame
+    costs about the same however big the window is."""
+
+    # The rocket's extent around its origin, in ship heights: fins, nose, and the longest plume.
+    _LEFT, _TOP, _WIDTH, _HEIGHT = -0.6, -0.7, 1.2, 2.5
+
+    def __init__(self):
+        super().__init__()
+        self.set_can_target(False)
+        self.set_can_focus(False)
+        self.set_overflow(Gtk.Overflow.HIDDEN)   # the tower rises from below the window's edge
+        self._pose: flight.Pose | None = None
+        self._tower: tuple[flight.Tower, flight.TowerState] | None = None
+        self._ship_h = 30.0
+        self._now = 0.0
+        self._night = False
+
+    def show(self, pose: flight.Pose, ship_h: float, now: float, night: bool,
+             tower: tuple[flight.Tower, flight.TowerState] | None = None):
+        self._pose, self._ship_h, self._now, self._night, self._tower = pose, ship_h, now, night, tower
+        self.queue_draw()
+
+    def clear(self):
+        if self._pose is not None or self._tower is not None:
+            self._pose = self._tower = None
+            self.queue_draw()
+
+    def _texture(self, x, y, w, h, paint):
+        """Draw ``paint(cr)`` (in layer coordinates) into a texture covering x, y, w, h."""
+        scale = max(1, self.get_scale_factor())
+        w_px, h_px = max(1, math.ceil(w * scale)), max(1, math.ceil(h * scale))
+        surf = cairo.ImageSurface(cairo.FORMAT_ARGB32, w_px, h_px)
+        cr = cairo.Context(surf)
+        cr.scale(scale, scale)
+        cr.translate(-x, -y)
+        paint(cr)
+        surf.flush()
+        tex = Gdk.MemoryTexture.new(w_px, h_px, Gdk.MemoryFormat.B8G8R8A8_PREMULTIPLIED,
+                                    GLib.Bytes.new(bytes(surf.get_data())), surf.get_stride())
+        rect = Graphene.Rect()
+        rect.init(x, y, w_px / scale, h_px / scale)
+        return tex, rect
+
+    def _tower_part(self, snapshot, part):
+        spot, state = self._tower
+        if state.rise <= 0:
+            return
+        h = spot.ship_h
+        # The whole tower, light and rod included, slides up from below the window's edge.
+        total = (flight.TOWER_MAST_H + 1.0) * h
+        drop = (1 - state.rise) * total
+        x = spot.mast_x - (flight.TOWER_CATCH_DX + 1.0) * h
+        y = spot.base_y - total
+        w = (flight.TOWER_CATCH_DX + 1.0 + flight.TOWER_MAST_W + 0.6) * h
+        tex, rect = self._texture(x, y, w, total + 0.3 * h, lambda cr: moonart.draw_tower(
+            cr, spot.mast_x, spot.base_y, h, state.arms, self._now, self._night, part, state.arm_y))
+        snapshot.save()
+        offset = Graphene.Point()
+        offset.x, offset.y = 0, drop
+        snapshot.translate(offset)
+        snapshot.append_texture(tex, rect)
+        snapshot.restore()
+
+    def do_snapshot(self, snapshot):
+        if self._tower:
+            self._tower_part(snapshot, "back")
+        pose = self._pose
+        if pose is not None:
+            self._rocket(snapshot, pose)
+        if self._tower:
+            self._tower_part(snapshot, "front")
+
+    def _rocket(self, snapshot, pose):
+        h = self._ship_h
+        scale = max(1, self.get_scale_factor())
+        w_px, h_px = math.ceil(self._WIDTH * h * scale), math.ceil(self._HEIGHT * h * scale)
+        surf = cairo.ImageSurface(cairo.FORMAT_ARGB32, w_px, h_px)
+        cr = cairo.Context(surf)
+        cr.scale(scale, scale)
+        moonart.draw_rocket(cr, -self._LEFT * h, -self._TOP * h, h, 0.0, pose.thrust, self._now, self._night)
+        surf.flush()
+        tex = Gdk.MemoryTexture.new(w_px, h_px, Gdk.MemoryFormat.B8G8R8A8_PREMULTIPLIED,
+                                    GLib.Bytes.new(bytes(surf.get_data())), surf.get_stride())
+        snapshot.save()
+        origin = Graphene.Point()
+        origin.x, origin.y = pose.x, pose.y
+        snapshot.translate(origin)
+        snapshot.rotate(math.degrees(pose.angle))
+        rect = Graphene.Rect()
+        rect.init(self._LEFT * h, self._TOP * h, w_px / scale, h_px / scale)
+        snapshot.append_texture(tex, rect)
+        snapshot.restore()
 
 
 def _lit_path(cr, cx, cy, r, phase):

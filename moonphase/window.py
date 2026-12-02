@@ -172,7 +172,13 @@ class MainWindow(Adw.ApplicationWindow):
         scroller.set_child(self._build_cards())
         view.set_content(scroller)
         self.toasts.set_child(view)
-        self.set_content(self.toasts)
+        # The rocket's tours fly over everything, header included, on a layer that takes no input.
+        overlay = Gtk.Overlay(child=self.toasts)
+        self.flight_layer = widgets.FlightLayer()
+        overlay.add_overlay(self.flight_layer)
+        self.set_content(overlay)
+        self.moon_view.attach_flight(self.flight_layer, scroller)
+        self.moon_view.tours_enabled = self.settings.rocket_tours
 
         self._apply_theme(self.settings.theme)
         Adw.StyleManager.get_default().connect("notify::dark", self._sync_moon_palette)
@@ -707,6 +713,16 @@ class MainWindow(Adw.ApplicationWindow):
         night.connect("notify::active",
                       lambda row, _p: self.night_act.change_state(GLib.Variant.new_boolean(row.get_active())))
         display.add(night)
+        tours = Adw.SwitchRow(title="Rocket tours",
+                              subtitle="Now and then the rocket leaves the Moon to fly around the window or visit the catch tower",
+                              active=s.rocket_tours)
+
+        def on_tours(row, _p):
+            s.rocket_tours = row.get_active()
+            self.moon_view.tours_enabled = s.rocket_tours   # a tour in progress still lands
+            s.save()
+        tours.connect("notify::active", on_tours)
+        display.add(tours)
         page.add(display)
 
         loc = Adw.PreferencesGroup(title="Location", description="Used for daylight, sunrise and sunset")
