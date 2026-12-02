@@ -393,20 +393,48 @@ def _rocket(cr, x, y, height, angle, thrust, now):
     cr.restore()
 
 
+def launch_point(w: float, h: float, now: float) -> tuple[float, float]:
+    """Where the landing loop starts and ends: up and away from the moon, towards the top
+    right. A window tour (see ``flight``) leaves and rejoins the loop here."""
+    cx = w / 2
+    cy = h / 2 + math.sin(now / 2400) * 2
+    radius = min(w, h) * 0.36
+    return min(w - 18, cx + radius * 0.95), max(14, cy - radius * 0.95)
+
+
+def ship_height(w: float, h: float) -> float:
+    return max(26, min(w, h) * 0.36 * 0.46)
+
+
 def draw(cr, w: float, h: float, phase: float, now: float, light: bool,
-         glow: tuple[float, float, float, float], night: bool = False):
+         glow: tuple[float, float, float, float], night: bool = False,
+         loop_now: float | None = None, rocket_away: bool = False):
     """Draw one frame. ``now`` is a time in milliseconds, ``phase`` 0–1 (0 new, 0.5 full),
     ``light`` picks star colours for light themes, ``glow`` is the halo's RGBA (0–1) and
-    ``night`` draws everything in dim red for night mode."""
+    ``night`` draws everything in dim red for night mode.
+
+    ``loop_now`` is the landing loop's own clock (``now`` when not given), so the loop can
+    wait while the rocket is out on a tour of the window; ``rocket_away`` leaves the pad empty."""
     global _NIGHT
     _NIGHT = night
     try:
-        _draw(cr, w, h, phase, now, light, glow)
+        _draw(cr, w, h, phase, now, light, glow, now if loop_now is None else loop_now, rocket_away)
     finally:
         _NIGHT = False
 
 
-def _draw(cr, w, h, phase, now, light, glow):
+def draw_rocket(cr, x: float, y: float, height: float, angle: float, thrust: float, now: float,
+                night: bool = False):
+    """The rocket on its own, for its tours of the window."""
+    global _NIGHT
+    _NIGHT = night
+    try:
+        _rocket(cr, x, y, height, angle, thrust, now)
+    finally:
+        _NIGHT = False
+
+
+def _draw(cr, w, h, phase, now, light, glow, loop_now, rocket_away):
     # Stars drifting slowly to the right and twinkling
     star = (40, 60, 90, 0.55) if light else (255, 255, 255, 0.9)
     for st in STARS:
@@ -474,20 +502,135 @@ def _draw(cr, w, h, phase, now, light, glow):
 
     bx, by, bz = project(0.22, -0.38)
     base_scale = radius * 0.34 * max(bz, 0.35)
-    ship_h = max(26, radius * 0.46)
+    ship_h = ship_height(w, h)
     grounded_y = by - ship_h * 0.4
-    from_x = min(w - 18, cx + radius * 0.95)
-    from_y = max(14, cy - radius * 0.95)
-    px, py, angle, thrust = landing_pose((now % LANDING_LOOP_MS) / LANDING_LOOP_MS,
+    from_x, from_y = launch_point(w, h, now)
+    px, py, angle, thrust = landing_pose((loop_now % LANDING_LOOP_MS) / LANDING_LOOP_MS,
                                          bx, from_x, from_y, grounded_y, ship_h)
-    closeness = 1 - min(1, math.hypot(px - bx, py - grounded_y) / (ship_h * 1.4))
+    closeness = 0.0 if rocket_away else 1 - min(1, math.hypot(px - bx, py - grounded_y) / (ship_h * 1.4))
     _moon_base(cr, bx, by, base_scale, now, thrust * closeness)
     cr.restore()
 
-    _landing_dust(cr, bx, by, base_scale, thrust * closeness, now)
-    _rocket(cr, px, py, ship_h, angle, thrust, now)
+    if not rocket_away:
+        _landing_dust(cr, bx, by, base_scale, thrust * closeness, now)
+        _rocket(cr, px, py, ship_h, angle, thrust, now)
 
     _circle(cr, cx, cy, radius)
     _rgba(cr, 255, 248, 230, 0.35)
     cr.set_line_width(1.2)
     cr.stroke()
+
+
+# ── Catch tower ──────────────────────────────────────────────────────────────
+# A steel lattice mast with a carriage and two catch arms, for the rocket's tower trips
+# (flight.TowerTrip). Sizes are in ship heights, from flight so the two always agree.
+
+from .flight import (TOWER_ARM_AT, TOWER_ARM_LEN, TOWER_CATCH_DX, TOWER_MAST_H,  # noqa: E402
+                     TOWER_MAST_W, TOWER_TABLE)
+
+
+def draw_tower(cr, mast_x: float, base_y: float, ship_h: float, arms: float, now: float,
+               night: bool = False, part: str = "back", arm_y: float | None = None):
+    """Draw the tower's ``part``: "back" (base, mast, carriage and light, behind the rocket)
+    or "front" (the arms, which close in front of it). ``arms`` is 0 open to 1 closed, and
+    ``arm_y`` is where the carriage has taken them (catch height when not given)."""
+    global _NIGHT
+    _NIGHT = night
+    if arm_y is None:
+        arm_y = base_y - TOWER_MAST_H * ship_h * TOWER_ARM_AT
+    try:
+        (_tower_back if part == "back" else _tower_arms)(cr, mast_x, base_y, ship_h, arms, now, arm_y)
+    finally:
+        _NIGHT = False
+
+
+def _tower_back(cr, mx, base_y, h, _arms, now, arm_y):
+    mw, mh = TOWER_MAST_W * h, TOWER_MAST_H * h
+    top = base_y - mh
+    # Ground and launch mount
+    cr.rectangle(mx - 1.4 * h, base_y - 0.18 * h, 2.4 * h, 0.26 * h)
+    _hex(cr, "#5d636c")
+    cr.fill()
+    # Launch mount under the catch point: a table on legs
+    mount_x = mx - TOWER_CATCH_DX * h
+    cr.rectangle(mount_x - 0.36 * h, base_y - TOWER_TABLE * h, 0.72 * h, 0.12 * h)
+    _hex(cr, "#4a5059")
+    cr.fill()
+    for lx in (mount_x - 0.3 * h, mount_x + 0.22 * h):
+        cr.rectangle(lx, base_y - 0.4 * h, 0.08 * h, 0.24 * h)
+        cr.fill()
+    # Mast with lattice bracing
+    cr.rectangle(mx, top, mw, mh)
+    _hex(cr, "#39414d")
+    cr.fill()
+    cr.set_line_width(max(1, 0.035 * h))
+    _hex(cr, "#8a96a6", 0.9)
+    bay = 0.47 * h
+    y = base_y
+    while y - bay > top - 1:
+        cr.move_to(mx, y)
+        cr.line_to(mx + mw, y - bay)
+        cr.move_to(mx + mw, y)
+        cr.line_to(mx, y - bay)
+        cr.move_to(mx, y - bay)
+        cr.line_to(mx + mw, y - bay)
+        y -= bay
+    cr.stroke()
+    cr.set_line_width(max(1, 0.06 * h))
+    _hex(cr, "#a7b2c0")
+    for x in (mx + 0.03 * h, mx + mw - 0.03 * h):
+        cr.move_to(x, top)
+        cr.line_to(x, base_y)
+    cr.stroke()
+    # Top cap, mast light and lightning rod
+    cr.rectangle(mx - 0.08 * h, top - 0.12 * h, mw + 0.16 * h, 0.14 * h)
+    _hex(cr, "#2b313b")
+    cr.fill()
+    cr.set_line_width(max(1, 0.03 * h))
+    _hex(cr, "#d5dbe3")
+    cr.move_to(mx + mw * 0.7, top - 0.12 * h)
+    cr.line_to(mx + mw * 0.7, top - 0.75 * h)
+    cr.stroke()
+    on = math.sin(now / 420) > 0.2
+    _circle(cr, mx + mw * 0.7, top - 0.75 * h, 0.06 * h)
+    _hex(cr, "#ff3b3b" if on else "#6e2424")
+    cr.fill()
+    if on:
+        _circle(cr, mx + mw * 0.7, top - 0.75 * h, 0.15 * h)
+        _rgba(cr, 255, 60, 60, 0.25)
+        cr.fill()
+    # Carriage the arms hang from; it rides up and down the mast
+    cr.rectangle(mx - 0.1 * h, arm_y - 0.28 * h, mw + 0.2 * h, 0.56 * h)
+    _hex(cr, "#232a33")
+    cr.fill_preserve()
+    cr.set_line_width(max(1, 0.03 * h))
+    _hex(cr, "#8a96a6")
+    cr.stroke()
+
+
+def _tower_arms(cr, mx, base_y, h, arms, _now, arm_y):
+    length, thick = TOWER_ARM_LEN * h, 0.08 * h
+    spread = math.radians(30) * (1 - arms)       # open: swung apart; closed: level on the rocket
+    for side, gap in ((-1, -0.06 * h), (1, 0.06 * h)):
+        cr.save()
+        cr.translate(mx - 0.06 * h, arm_y + gap)
+        cr.rotate(side * -spread)                # upper arm swings up, lower arm down
+        cr.rectangle(-length, -thick / 2, length, thick)
+        _hex(cr, "#b8c2ce")
+        cr.fill_preserve()
+        cr.set_line_width(max(1, 0.025 * h))
+        _hex(cr, "#5c6775")
+        cr.stroke()
+        # Truss lines along the arm and a pad at its tip
+        cr.set_line_width(max(1, 0.02 * h))
+        _hex(cr, "#7d8896")
+        x = -length + 0.18 * h
+        while x < -0.05 * h:
+            cr.move_to(x, -thick / 2)
+            cr.line_to(x + 0.1 * h, thick / 2)
+            x += 0.18 * h
+        cr.stroke()
+        cr.rectangle(-length - 0.03 * h, -thick * 0.8, 0.08 * h, thick * 1.6)
+        _hex(cr, "#2b313b")
+        cr.fill()
+        cr.restore()
