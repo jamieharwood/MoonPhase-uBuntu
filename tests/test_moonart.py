@@ -161,6 +161,30 @@ class CatchTower(unittest.TestCase):
             self.assertFalse(any(data[i] or data[i + 1] for i in range(0, len(data), 4)), part)
 
 
+class Mars(unittest.TestCase):
+    def render(self, appear=1.0, spin=0.0, night=False):
+        surf = cairo.ImageSurface(cairo.FORMAT_ARGB32, 200, 200)
+        moonart.draw_mars(cairo.Context(surf), 100, 100, 60, appear, spin, night)
+        surf.flush()
+        return surf
+
+    def test_rust_coloured(self):
+        r, g, b, a = pixel(self.render(), 90, 95)
+        self.assertEqual(a, 255)
+        self.assertGreater(r, g + 40)
+        self.assertGreater(g, b)
+
+    def test_turns_and_fades(self):
+        self.assertNotEqual(bytes(self.render(spin=0).get_data()), bytes(self.render(spin=1.2).get_data()))
+        self.assertFalse(any(self.render(appear=0).get_data()))
+        self.assertLess(pixel(self.render(appear=0.4), 100, 100)[3], pixel(self.render(), 100, 100)[3])
+
+    def test_night_mode_is_red(self):
+        data = self.render(night=True).get_data()
+        self.assertTrue(any(data[i + 2] for i in range(0, len(data), 4)))
+        self.assertFalse(any(data[i] or data[i + 1] for i in range(0, len(data), 4)))
+
+
 class Glow(unittest.TestCase):
     def test_theme_glow(self):
         self.assertEqual(themes.moon_glow("neon", True), (1.0, 46 / 255, 151 / 255, 0.35))

@@ -205,6 +205,82 @@ class TowerTrips(unittest.TestCase):
         self.assertEqual(t.pose(held, live_end=live), t.pose(held))     # never pulled off the tower
 
 
+class MarsTrips(unittest.TestCase):
+    SHIP = 33
+
+    def trip(self, seed, w=W, h=H, start=START):
+        return flight.MarsTrip(start, w, h, self.SHIP, random.Random(seed))
+
+    def test_starts_and_ends_home_like_the_loop(self):
+        for seed in range(10):
+            t = self.trip(seed)
+            for p in (t.pose(0), t.pose(t.duration_ms)):
+                self.assertAlmostEqual(p.x, START[0], places=6)
+                self.assertAlmostEqual(p.y, START[1], places=6)
+                self.assertAlmostEqual(p.angle, flight.LOOP_ANGLE, places=6)
+                self.assertAlmostEqual(p.thrust, flight.LOOP_THRUST, places=6)
+
+    def test_mars_sits_away_from_the_moon_with_its_orbit_in_the_window(self):
+        for seed in range(30):
+            rng = random.Random(seed)
+            (x, y), r = flight.mars_spot(START, W, H, self.SHIP, rng)
+            self.assertGreater(math.dist((x, y), START), 0.3 * math.hypot(W, H))
+            t = flight.MarsTrip(START, W, H, self.SHIP, random.Random(seed), spot=((x, y), r))
+            for px, py in t._orbit:
+                self.assertTrue(0 <= px <= W and 0 <= py <= H, (seed, px, py))
+
+    def test_orbits_one_and_a_half_times(self):
+        for seed in range(10):
+            t = self.trip(seed)
+            prev, swept = None, 0.0
+            for e in range(int(t._orbit_from), int(t._orbit_to), 33):
+                p = t.pose(e)
+                a = math.atan2(p.y - t.centre[1], p.x - t.centre[0])
+                if prev is not None:
+                    swept += flight._wrap(a - prev)
+                prev = a
+            self.assertAlmostEqual(abs(math.degrees(swept)), 360 * flight.MARS_ORBITS, delta=15)
+
+    def test_orbit_is_slower_than_cruising(self):
+        t = self.trip(3)
+        mid = (t._orbit_from + t._orbit_to) / 2
+        a, b = t.pose(mid), t.pose(mid + 100)
+        speed = math.dist((a.x, a.y), (b.x, b.y)) * 10
+        self.assertLess(speed, flight.SPEED * 0.75)
+        self.assertGreater(t._orbit_to - t._orbit_from, 5000)
+
+    def test_passes_behind_mars_on_the_far_side_only(self):
+        t = self.trip(7)
+        during = [t.behind(e) for e in range(int(t._orbit_from), int(t._orbit_to), 33)]
+        self.assertTrue(0.3 < sum(during) / len(during) < 0.7)
+        self.assertFalse(any(t.behind(e) for e in range(0, int(t._orbit_from) - 400, 33)))
+        self.assertFalse(any(t.behind(e) for e in range(int(t._orbit_to) + 400, int(t.duration_ms), 33)))
+
+    def test_mars_fades_in_and_out(self):
+        t = self.trip(1)
+        self.assertEqual(t.mars(0).appear, 0.0)
+        self.assertEqual(t.mars(t._orbit_from).appear, 1.0)
+        self.assertEqual(t.mars(t._orbit_to).appear, 1.0)
+        self.assertEqual(t.mars(t.duration_ms).appear, 0.0)
+        self.assertGreater(t.mars(5000).spin, t.mars(1000).spin)          # it turns
+
+    def test_nose_never_spins(self):
+        for w, h, start in ((1180, 800, START), (760, 560, (200, 150)), (1900, 1100, (320, 200))):
+            for seed in range(20):
+                t = self.trip(seed, w, h, start)
+                prev = t.pose(0)
+                for ms in range(33, int(t.duration_ms) + 1, 33):
+                    p = t.pose(ms)
+                    self.assertLessEqual(abs(flight._wrap(p.angle - prev.angle)),
+                                         flight.MAX_TURN_RATE * 0.033 + 1e-9, (w, h, seed, ms))
+                    self.assertTrue(-1 <= p.x <= w + 1 and -1 <= p.y <= h + 1, (w, h, seed, ms, p))
+                    prev = p
+
+    def test_other_outings_have_no_mars(self):
+        self.assertIsNone(tour(1).mars(1000))
+        self.assertFalse(tour(1).behind(1000))
+
+
 class Scheduling(unittest.TestCase):
     def test_first_tour_then_gaps(self):
         s = flight.Schedule(random.Random(1), first_ms=12000, gap_ms=(45000, 90000))
@@ -214,10 +290,11 @@ class Scheduling(unittest.TestCase):
         self.assertFalse(s.due(12000 + 44999))
         self.assertTrue(s.due(12000 + 90000))
 
-    def test_tower_trips_are_occasional(self):
+    def test_outings_are_mixed(self):
         s = flight.Schedule(random.Random(5))
-        share = sum(s.tower_next() for _ in range(2000)) / 2000
-        self.assertAlmostEqual(share, flight.TOWER_CHANCE, delta=0.04)
+        kinds = [s.next_kind() for _ in range(4000)]
+        for kind, share in flight.OUTING_SHARES:
+            self.assertAlmostEqual(kinds.count(kind) / len(kinds), share, delta=0.03, msg=kind)
 
 
 if __name__ == "__main__":

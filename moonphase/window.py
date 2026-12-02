@@ -714,7 +714,7 @@ class MainWindow(Adw.ApplicationWindow):
                       lambda row, _p: self.night_act.change_state(GLib.Variant.new_boolean(row.get_active())))
         display.add(night)
         tours = Adw.SwitchRow(title="Rocket tours",
-                              subtitle="Now and then the rocket leaves the Moon to fly around the window or visit the catch tower",
+                              subtitle="Now and then the rocket leaves the Moon to fly around the window, visit the catch tower or orbit Mars",
                               active=s.rocket_tours)
 
         def on_tours(row, _p):

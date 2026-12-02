@@ -83,8 +83,8 @@ class MoonView(CairoWidget):
         self._schedule = flight.Schedule()
         self._home_ms = 0.0          # time spent with the rocket at home, for the schedule
         self._loop_offset = 0.0      # landing-loop clock = now - offset while at home
-        self._tour: flight.Tour | flight.TowerTrip | None = None
-        self.force_tower: bool | None = None   # tests and demos: force (or rule out) the next tower trip
+        self._tour: flight.Tour | flight.TowerTrip | flight.MarsTrip | None = None
+        self.force_kind: str | None = None     # tests and demos: "tour", "tower" or "mars" next
         self._tour_start = 0.0
         self._tour_loop = 0.0        # the loop waits here (a whole number of loops) during a tour
         self._settings = Gtk.Settings.get_default()
@@ -143,10 +143,12 @@ class MoonView(CairoWidget):
             if live_end is None or self._tour.done(elapsed):
                 self._end_tour(now)
                 return
-            pose = self._tour.pose(elapsed, live_end)
-            tower = self._tour.tower(elapsed)
+            trip = self._tour
+            pose = trip.pose(elapsed, live_end)
+            tower = trip.tower(elapsed)
             self._layer.show(pose, moonart.ship_height(w, h), now, PALETTE["night"],
-                             (self._tour.tower_spot, tower) if tower else None)
+                             (trip.tower_spot, tower) if tower else None,
+                             trip.mars(elapsed), trip.behind(elapsed))
             return
 
         self._home_ms += min(now - prev, 100)
@@ -165,10 +167,12 @@ class MoonView(CairoWidget):
         if start is None or seen is None or not (0 <= seen[0] <= vw and 0 <= seen[1] <= vh) \
                 or lw < 4 * ship or lh < 4 * ship:
             return  # the moon is scrolled out of sight or the window is too small: try next loop
-        tower = self.force_tower if self.force_tower is not None else self._schedule.tower_next()
-        self.force_tower = None
-        if tower and lw >= 10 * ship and lh >= 7 * ship:
+        kind = self.force_kind or self._schedule.next_kind()
+        self.force_kind = None
+        if kind == "tower" and lw >= 10 * ship and lh >= 7 * ship:
             self._tour = flight.TowerTrip(start, lw, lh, flight.tower_for(lw, lh, ship))
+        elif kind == "mars" and lw >= 10 * ship and lh >= 8 * ship:
+            self._tour = flight.MarsTrip(start, lw, lh, ship)
         else:
             self._tour = flight.Tour(start, lw, lh, margin=1.4 * ship)
         self._tour_start = now
@@ -195,7 +199,7 @@ class MoonView(CairoWidget):
 
 class FlightLayer(Gtk.Widget):
     """A see-through layer over the whole window that the rocket flies across on its outings,
-    with the catch tower in the bottom-right corner during tower trips.
+    with the catch tower in the bottom-right corner during tower trips and Mars on Mars trips.
     It never takes input, so clicks, scrolling and selection reach the dashboard beneath.
 
     Only the rocket is drawn (into a small texture); GTK moves and rotates it, so a frame
@@ -211,19 +215,41 @@ class FlightLayer(Gtk.Widget):
         self.set_overflow(Gtk.Overflow.HIDDEN)   # the tower rises from below the window's edge
         self._pose: flight.Pose | None = None
         self._tower: tuple[flight.Tower, flight.TowerState] | None = None
+        self._mars: flight.MarsState | None = None
+        self._mars_cache: tuple[tuple, tuple] | None = None   # (key, (texture, rect))
+        self._behind = False
         self._ship_h = 30.0
         self._now = 0.0
         self._night = False
 
     def show(self, pose: flight.Pose, ship_h: float, now: float, night: bool,
-             tower: tuple[flight.Tower, flight.TowerState] | None = None):
+             tower: tuple[flight.Tower, flight.TowerState] | None = None,
+             mars: flight.MarsState | None = None, behind: bool = False):
         self._pose, self._ship_h, self._now, self._night, self._tower = pose, ship_h, now, night, tower
+        self._mars, self._behind = mars, behind
         self.queue_draw()
 
     def clear(self):
-        if self._pose is not None or self._tower is not None:
-            self._pose = self._tower = None
+        self._mars_cache = None
+        if self._pose is not None or self._tower is not None or self._mars is not None:
+            self._pose = self._tower = self._mars = None
             self.queue_draw()
+
+    def _planet(self, snapshot):
+        m = self._mars
+        if m is None or m.appear <= 0:
+            return
+        # Mars stays put and turns slowly, so its texture is only redrawn when it has turned
+        # about a degree, faded a step, or the theme or scale has changed.
+        key = (round(m.x, 1), round(m.y, 1), round(m.radius, 1), round(m.appear, 2),
+               int(m.spin / 0.02), self._night, self.get_scale_factor())
+        if self._mars_cache is None or self._mars_cache[0] != key:
+            reach = m.radius * 1.2
+            self._mars_cache = (key, self._texture(
+                m.x - reach, m.y - reach, 2 * reach, 2 * reach,
+                lambda cr: moonart.draw_mars(cr, m.x, m.y, m.radius, m.appear, m.spin, self._night)))
+        tex, rect = self._mars_cache[1]
+        snapshot.append_texture(tex, rect)
 
     def _texture(self, x, y, w, h, paint):
         """Draw ``paint(cr)`` (in layer coordinates) into a texture covering x, y, w, h."""
@@ -264,9 +290,13 @@ class FlightLayer(Gtk.Widget):
     def do_snapshot(self, snapshot):
         if self._tower:
             self._tower_part(snapshot, "back")
+        if not self._behind:
+            self._planet(snapshot)
         pose = self._pose
         if pose is not None:
             self._rocket(snapshot, pose)
+        if self._behind:
+            self._planet(snapshot)               # on the far side of the orbit
         if self._tower:
             self._tower_part(snapshot, "front")
 
