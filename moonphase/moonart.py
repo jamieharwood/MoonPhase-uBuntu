@@ -75,7 +75,20 @@ CRATERS, MARIA, STARS = _features()
 
 # ── Small canvas-style helpers ───────────────────────────────────────────────
 
+# Set by draw() for the frame being drawn: every colour then passes through _tone().
+_NIGHT = False
+
+
+def _tone(r, g, b):
+    """Night mode: any colour becomes a dim red of the same brightness (Android's nightTone)."""
+    if not _NIGHT:
+        return r, g, b
+    lum = min(1.0, max(0.0, (0.2126 * r + 0.7152 * g + 0.0722 * b) / 255))
+    return 255 * (0.15 + 0.65 * lum), 0, 0
+
+
 def _rgba(cr, r, g, b, a=1.0):
+    r, g, b = _tone(r, g, b)
     cr.set_source_rgba(r / 255, g / 255, b / 255, a)
 
 
@@ -85,6 +98,7 @@ def _hex(cr, colour: str, a: float = 1.0):
 
 
 def _stop(grad, offset, r, g, b, a=1.0):
+    r, g, b = _tone(r, g, b)
     grad.add_color_stop_rgba(offset, r / 255, g / 255, b / 255, a)
 
 
@@ -134,7 +148,7 @@ def _layer(cr, key, size, paint):
     """A ``size`` x ``size`` (user units) surface at the target's device scale, drawn
     by ``paint(ctx)`` on first use."""
     scale = abs(cr.user_to_device_distance(1, 0)[0]) or 1.0
-    full_key = key + (round(size, 2), round(scale, 3))
+    full_key = key + (round(size, 2), round(scale, 3), _NIGHT)
     surf = _LAYERS.get(full_key)
     if surf is None:
         if len(_LAYERS) > 32:
@@ -165,8 +179,8 @@ def _halo_layer(cr, radius, glow):
     def paint(c):
         m = size / 2
         halo = cairo.RadialGradient(m, m, radius * 0.7, m, m, radius * 1.7)
-        halo.add_color_stop_rgba(0, *glow)
-        halo.add_color_stop_rgba(1, 0, 0, 0, 0)
+        _stop(halo, 0, glow[0] * 255, glow[1] * 255, glow[2] * 255, glow[3])
+        _stop(halo, 1, 0, 0, 0, 0)
         c.arc(m, m, radius * 1.7, 0, TAU)
         c.set_source(halo)
         c.fill()
@@ -194,8 +208,8 @@ def _limb_layer(cr, radius):
 
     def paint(c):
         limb = cairo.RadialGradient(radius, radius, radius * 0.72, radius, radius, radius)
-        limb.add_color_stop_rgba(0, 0, 0, 0, 0)
-        limb.add_color_stop_rgba(1, 0, 0, 0, 0.38)
+        _stop(limb, 0, 0, 0, 0, 0)
+        _stop(limb, 1, 0, 0, 0, 0.38)
         c.set_source(limb)
         c.paint()
     return _layer(cr, ("limb",), size, paint), size
@@ -380,9 +394,19 @@ def _rocket(cr, x, y, height, angle, thrust, now):
 
 
 def draw(cr, w: float, h: float, phase: float, now: float, light: bool,
-         glow: tuple[float, float, float, float]):
+         glow: tuple[float, float, float, float], night: bool = False):
     """Draw one frame. ``now`` is a time in milliseconds, ``phase`` 0–1 (0 new, 0.5 full),
-    ``light`` picks star colours for light themes, ``glow`` is the halo's RGBA (0–1)."""
+    ``light`` picks star colours for light themes, ``glow`` is the halo's RGBA (0–1) and
+    ``night`` draws everything in dim red for night mode."""
+    global _NIGHT
+    _NIGHT = night
+    try:
+        _draw(cr, w, h, phase, now, light, glow)
+    finally:
+        _NIGHT = False
+
+
+def _draw(cr, w, h, phase, now, light, glow):
     # Stars drifting slowly to the right and twinkling
     star = (40, 60, 90, 0.55) if light else (255, 255, 255, 0.9)
     for st in STARS:

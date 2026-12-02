@@ -13,10 +13,10 @@ from moonphase import moonart, themes  # noqa: E402
 W, H = 240, 200
 
 
-def render(phase, now, light=False):
+def render(phase, now, light=False, night=False):
     surf = cairo.ImageSurface(cairo.FORMAT_ARGB32, W, H)
     cr = cairo.Context(surf)
-    moonart.draw(cr, W, H, phase, now, light, themes.moon_glow("classic", True))
+    moonart.draw(cr, W, H, phase, now, light, themes.moon_glow("classic", True), night)
     surf.flush()
     return surf
 
@@ -73,6 +73,36 @@ class Frames(unittest.TestCase):
         _x, _y, _angle, thrust = moonart.landing_pose(
             moonart.STILL_FRAME_MS / moonart.LANDING_LOOP_MS, 100, 200, 20, 150, 30)
         self.assertEqual(thrust, 0)
+
+
+class NightMode(unittest.TestCase):
+    def test_frames_have_no_green_or_blue_light(self):
+        # Every phase, with the rocket firing (plume, dust) and landed.
+        for phase in (0.1, 0.5, 0.8):
+            for now in (1200, 4300, 7000, moonart.STILL_FRAME_MS, 12800):
+                data = render(phase, now, night=True).get_data()
+                self.assertFalse(any(data[i] or data[i + 1] for i in range(0, len(data), 4)),
+                                 f"green or blue light at phase {phase}, t {now}")
+
+    def test_night_frame_is_still_drawn(self):
+        surf = render(0.5, moonart.STILL_FRAME_MS, night=True)
+        self.assertGreater(pixel(surf, W // 2, H // 2 - 20)[0], 100)  # the lit disc, in red
+
+    def test_night_does_not_leak_into_later_frames(self):
+        render(0.5, 1000, night=True)
+        surf = render(0.5, moonart.STILL_FRAME_MS)
+        r, g, b, _ = pixel(surf, W // 2, H // 2 - 20)
+        self.assertGreater(g, 100)
+
+    def test_palette(self):
+        css = themes.css(themes.NIGHT)
+        self.assertIn("@define-color accent_fg_color #200000;", css)
+        self.assertIn("switch > slider", css)
+        self.assertNotIn("switch > slider", themes.css(themes.get("classic")))
+        self.assertNotIn("night", dict(themes.CHOICES))  # a mode, not a menu theme
+        for colour in (themes.NIGHT.bg, themes.NIGHT.card, themes.NIGHT.fg, themes.NIGHT.accent):
+            r, g, b = themes.rgb(colour)
+            self.assertGreaterEqual(r, max(g, b) * 2)
 
 
 class Glow(unittest.TestCase):

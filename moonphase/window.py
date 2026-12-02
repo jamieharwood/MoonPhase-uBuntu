@@ -96,9 +96,16 @@ class Card(Gtk.Box):
         self.add_css_class("mp-card")
         self.set_valign(Gtk.Align.START)
         self.header = Gtk.Box(spacing=8)
-        lbl = Gtk.Label(label=title, xalign=0, hexpand=True)
+        # The emoji gets its own label so night mode can hide it: colour emoji give off
+        # green and blue light that the red palette is there to avoid.
+        icon, _, text = title.partition(" ")
+        title_box = Gtk.Box(spacing=4, hexpand=True)  # about a space's width, as before
+        self.icon = Gtk.Label(label=icon, css_classes=["mp-card-title"])
+        title_box.append(self.icon)
+        lbl = Gtk.Label(label=text, xalign=0, hexpand=True)
         lbl.add_css_class("mp-card-title")
-        self.header.append(lbl)
+        title_box.append(lbl)
+        self.header.append(title_box)
         self.append(self.header)
         self.grid = Gtk.Grid(column_spacing=16, row_spacing=6)
         self._rows: dict[str, tuple[Gtk.Label, ...]] = {}
@@ -197,6 +204,7 @@ class MainWindow(Adw.ApplicationWindow):
             item = Gio.MenuItem.new(label, None)
             item.set_action_and_target_value("win.theme", GLib.Variant.new_string(key))
             theme_menu.append_item(item)
+        menu.append("Night Mode", "win.night")
         menu.append_submenu("Theme", theme_menu)
         menu.append("Preferences", "win.preferences")
         hist = Gio.Menu()
@@ -217,6 +225,11 @@ class MainWindow(Adw.ApplicationWindow):
                                                   GLib.Variant.new_string(current))
         theme_act.connect("change-state", self._on_theme)
         self.add_action(theme_act)
+        self.theme_act = theme_act
+        night_act = Gio.SimpleAction.new_stateful("night", None, GLib.Variant.new_boolean(self.settings.night_mode))
+        night_act.connect("change-state", self._on_night)
+        self.add_action(night_act)
+        self.night_act = night_act
 
         for name, cb in (("preferences", self._show_prefs), ("populate", self._populate),
                          ("export", self._export_csv), ("reset", self._reset_history),
@@ -637,9 +650,20 @@ class MainWindow(Adw.ApplicationWindow):
         self.settings.save()
         self._apply_theme(self.settings.theme)
 
+    def _on_night(self, action, value):
+        action.set_state(value)
+        self.settings.night_mode = value.get_boolean()
+        self.settings.save()
+        self._apply_theme(self.settings.theme)
+
     def _apply_theme(self, key: str):
-        """Apply a palette from themes.THEMES, or follow the desktop for 'system'."""
-        theme = themes.get(key)
+        """Apply a palette from themes.THEMES, or follow the desktop for 'system'.
+        Night mode replaces either, as on Android: red light protects dark-adapted eyes."""
+        night = self.settings.night_mode
+        theme = themes.NIGHT if night else themes.get(key)
+        # The theme choice is kept but can't be changed while night mode replaces it.
+        self.theme_act.set_enabled(not night)
+        widgets.PALETTE["night"] = night
         manager = Adw.StyleManager.get_default()
         if theme is None:
             manager.set_color_scheme(Adw.ColorScheme.DEFAULT)
@@ -653,12 +677,15 @@ class MainWindow(Adw.ApplicationWindow):
                                    light=not theme.dark, glow=themes.moon_glow(theme.key, theme.dark))
         for icon in self.phase_icons:
             icon.queue_draw()
+        for card in (self.moon_card, self.sol_card, self.earth_card, self.near_card,
+                     self.deep_card, self.events_card, self.hist_card):
+            card.icon.set_visible(not night)
         self.chart.queue_draw()
         self.moon_view.queue_draw()
 
     def _sync_moon_palette(self, *_):
         """With 'Follow System', the animated moon follows the desktop's light/dark style."""
-        if themes.get(self.settings.theme) is None:
+        if not self.settings.night_mode and themes.get(self.settings.theme) is None:
             dark = Adw.StyleManager.get_default().get_dark()
             widgets.PALETTE.update(light=not dark, glow=themes.moon_glow(themes.SYSTEM, dark))
             self.moon_view.queue_draw()
@@ -673,6 +700,14 @@ class MainWindow(Adw.ApplicationWindow):
         win = Adw.PreferencesWindow(transient_for=self, modal=True, title="Preferences")
         page = Adw.PreferencesPage()
         win.add(page)
+
+        display = Adw.PreferencesGroup(title="Display")
+        night = Adw.SwitchRow(title="Night mode", subtitle="Dark red, protects night vision. Replaces the theme.",
+                              active=s.night_mode)
+        night.connect("notify::active",
+                      lambda row, _p: self.night_act.change_state(GLib.Variant.new_boolean(row.get_active())))
+        display.add(night)
+        page.add(display)
 
         loc = Adw.PreferencesGroup(title="Location", description="Used for daylight, sunrise and sunset")
         lat = Adw.SpinRow.new_with_range(-90, 90, 0.0001)

@@ -1,7 +1,7 @@
 name: orbitly # snap names are lowercase; register it with 'snapcraft register orbitly'
 title: Orbitly
 base: core24
-version: '1.2.0'
+version: '1.3.0'
 license: MIT
 contact: https://github.com/jamieharwood/MoonPhase-uBuntu/issues
 summary: Moon phase, sunrise and sunset, aurora alerts, the ISS and planets at a glance
@@ -15,6 +15,7 @@ description: |
   * ISS, Tiangong and Hubble altitudes, Starlink counts and who is in space
   * Distances to the planets and to Voyager, New Horizons and James Webb
   * History charts of 35 metrics, with CSV export
+  * Night mode: red on black, to keep your night vision while stargazing
 
   Planet, Moon and probe positions are calculated on your computer and checked
   against NASA JPL Horizons. No account, no ads, no tracking.

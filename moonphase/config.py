@@ -32,6 +32,7 @@ class Settings:
     units: str = "au"                     # au | km | mi
     moon_style: str = "drawn"             # drawn | ascii
     theme: str = "system"                 # system or a key from themes.THEMES
+    night_mode: bool = False              # red night-vision palette; overrides the theme
     history_enabled: bool = True
     history_backend: str = "sqlite"       # sqlite | mongodb
     mongodb_uri: str = "mongodb://localhost:27017/moonphase"

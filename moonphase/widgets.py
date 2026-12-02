@@ -21,7 +21,8 @@ DEFAULT_CHART_RGB = (0.21, 0.52, 0.89)
 DEFAULT_GLOW = (240 / 255, 230 / 255, 140 / 255, 0.5)
 # Colours the current theme gives the phase strip, the history chart and the animated moon
 # ("light" switches the moon's stars to dark ones, "glow" is its halo).
-PALETTE = {"moon": DEFAULT_MOON_RGB, "chart": DEFAULT_CHART_RGB, "light": False, "glow": DEFAULT_GLOW}
+PALETTE = {"moon": DEFAULT_MOON_RGB, "chart": DEFAULT_CHART_RGB, "light": False, "glow": DEFAULT_GLOW,
+           "night": False}
 
 
 class CairoWidget(Gtk.Widget):
@@ -102,7 +103,7 @@ class MoonView(CairoWidget):
         self.queue_draw()
 
     def draw(self, cr, w, h):
-        moonart.draw(cr, w, h, self.phase, self._now, PALETTE["light"], PALETTE["glow"])
+        moonart.draw(cr, w, h, self.phase, self._now, PALETTE["light"], PALETTE["glow"], PALETTE["night"])
 
 
 def _lit_path(cr, cx, cy, r, phase):
