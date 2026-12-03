@@ -33,7 +33,7 @@ Orbitly shows tonight's Moon and what is happening in the sky, as a native GTK4 
 * NOAA aurora Kp index, with a desktop notification during geomagnetic storms
 * ISS, Tiangong and Hubble altitudes, Starlink and Amazon Kuiper counts, and who is in space right now
 * Distances and light travel times to the planets, and how far Voyager 1 and 2, New Horizons and James Webb are from Earth
-* Upcoming solstices, perihelion and aphelion, plus a sky calendar of meteor shower peaks (with how bright the Moon will be) and eclipses
+* Upcoming solstices, perihelion and aphelion, plus a sky calendar of meteor shower peaks (with how bright the Moon will be) and eclipses, animated on the day: meteors streak across the window and eclipses play out on the Moon
 * History charts of 35 metrics, with CSV export
 * Ten colour themes, or follow your desktop's light and dark style
 * Night mode: red on black, to keep your night vision while stargazing

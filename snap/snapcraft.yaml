@@ -1,7 +1,7 @@
 name: orbitly # snap names are lowercase; register it with 'snapcraft register orbitly'
 title: Orbitly
 base: core24
-version: '1.8.0'
+version: '1.9.0'
 license: MIT
 contact: https://github.com/jamieharwood/MoonPhase-uBuntu/issues
 summary: Moon phase, sunrise and sunset, aurora alerts, the ISS and planets at a glance
@@ -11,7 +11,7 @@ description: |
 
   * An animated Moon showing tonight's phase, with the exact dates of the next new and full moon
   * Space animations: the Moon's rocket visits every planet out to Pluto and the deep-space probes, while the ISS, Tiangong, Hubble and trains of Starlink and Amazon Kuiper satellites drift overhead
-  * A sky calendar of meteor shower peaks and eclipses
+  * A sky calendar of meteor shower peaks and eclipses, animated on the day
   * Sunrise, sunset and daylight hours for your location
   * NOAA aurora Kp index, with a desktop notification during storms
   * ISS, Tiangong and Hubble altitudes, Starlink counts and who is in space
