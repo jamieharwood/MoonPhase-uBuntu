@@ -901,10 +901,12 @@ def draw_meteor(cr, meteor, night: bool = False, light: bool = False):
         m._NIGHT = False
 
 
-def draw_sun(cr, x: float, y: float, r: float, eclipse, night: bool = False):
+def draw_sun(cr, x: float, y: float, r: float, eclipse, night: bool = False, reach: float = 2.4):
     """The Sun at (x, y), radius ``r``, during a solar eclipse (a ``skyshow.SolarEclipse``),
     drawn behind the Moon: its glare dims as it is covered, and near totality the pearly
-    corona shows. An annular eclipse leaves a bright ring round the Moon."""
+    corona shows. An annular eclipse leaves a bright ring round the Moon. Nothing is drawn
+    beyond ``reach`` Sun radii from the centre, so it fades out inside a small space instead
+    of being cut off at its edges."""
     if eclipse.appear <= 0:
         return
     previous = m._NIGHT
@@ -912,28 +914,38 @@ def draw_sun(cr, x: float, y: float, r: float, eclipse, night: bool = False):
     try:
         cr.push_group()
         covered = eclipse.covered
-        glare = cairo.RadialGradient(x, y, r * 0.9, x, y, r * 2.4)
+        glare_r = max(1.1, min(2.4, reach))
+        glare = cairo.RadialGradient(x, y, r * 0.9, x, y, r * glare_r)
         _stop(glare, 0, 255, 226, 150, 0.6 * (1 - covered) ** 1.5)
         _stop(glare, 1, 255, 226, 150, 0)
-        _circle(cr, x, y, r * 2.4)
+        _circle(cr, x, y, r * glare_r)
         cr.set_source(glare)
         cr.fill()
         corona = max(0.0, (covered - 0.96) / 0.04) if eclipse.moon >= 1 else 0.0
         if corona > 0:
-            halo = cairo.RadialGradient(x, y, r * 0.95, x, y, r * 2.0)
+            corona_r = max(1.1, min(2.0, reach))
+            halo = cairo.RadialGradient(x, y, r * 0.95, x, y, r * corona_r)
             _stop(halo, 0, 245, 248, 255, 0.9 * corona)
             _stop(halo, 0.35, 215, 228, 255, 0.4 * corona)
             _stop(halo, 1, 200, 215, 255, 0)
-            _circle(cr, x, y, r * 2.0)
+            _circle(cr, x, y, r * corona_r)
+            fit = (corona_r - 1) / 1.0              # streamers shrink to stay inside the reach
             cr.set_source(halo)
             cr.fill()
-            for k, (reach, width) in enumerate(((1.0, 0.16), (0.6, 0.1), (0.85, 0.14), (0.5, 0.09),
-                                                (0.95, 0.15), (0.55, 0.1), (0.75, 0.12))):   # streamers
+            for k, (streamer, width) in enumerate(((1.0, 0.16), (0.6, 0.1), (0.85, 0.14), (0.5, 0.09),
+                                                   (0.95, 0.15), (0.55, 0.1), (0.75, 0.12))):   # streamers
                 a = k * TAU / 7 + 0.4 + 0.25 * math.sin(k * 2.3)
-                d = 1 + reach * 0.5
-                cr.new_path()
-                _ellipse(cr, x + math.cos(a) * r * d, y + math.sin(a) * r * d, r * reach * 0.6, r * width, a)
-                _rgba(cr, 235, 240, 255, 0.16 * corona)
+                tip = 1 + streamer * fit * 0.95
+                ca, sa = math.cos(a), math.sin(a)
+                ray = cairo.LinearGradient(x + ca * r * 0.98, y + sa * r * 0.98, x + ca * r * tip, y + sa * r * tip)
+                _stop(ray, 0, 240, 244, 255, 0.5 * corona)
+                _stop(ray, 1, 240, 244, 255, 0)
+                half = width * 0.55
+                cr.move_to(x + math.cos(a - half) * r * 0.98, y + math.sin(a - half) * r * 0.98)
+                cr.line_to(x + ca * r * tip, y + sa * r * tip)
+                cr.line_to(x + math.cos(a + half) * r * 0.98, y + math.sin(a + half) * r * 0.98)
+                cr.close_path()
+                cr.set_source(ray)
                 cr.fill()
         disc = cairo.RadialGradient(x, y, 0, x, y, r)
         _hex_stop(disc, 0, "#fffdf0")

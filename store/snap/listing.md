@@ -12,7 +12,7 @@ rebuilt with `python3 store-src/make_snap_graphics.py`.
 | Category | Science |
 | Second category | Education |
 | Video | (leave empty) |
-| Images | In order: `screenshot-1-overview.png`, `screenshot-2-sky-calendar.png`, `screenshot-3-night-mode.png`, `screenshot-4-jupiter.png`, `screenshot-5-catch-tower.png` (the store's limit is five) |
+| Images | In order: `screenshot-1-overview.png`, `screenshot-2-sky-calendar.png`, `screenshot-3-night-mode.png`, `screenshot-4-solar-eclipse.png`, `screenshot-5-lunar-eclipse.png` (the store's limit is five) |
 | Featured banner | `banner.png` (2160 × 720) |
 
 ### Summary (78 characters)
