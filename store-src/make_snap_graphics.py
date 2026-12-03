@@ -3,9 +3,9 @@
 Run from the repo root:  python3 store-src/make_snap_graphics.py
 Inputs: the app's SVG icon, raw window captures (store-src/capture-*.png, taken with
 `import -window` on X11 of the app running in the snap's own GNOME runtime: the overview with
-a Saturn flyby and the ISS passing, the Sky Calendar and history chart, night mode with a
-James Webb flyby, a Jupiter flyby and Starlink train in Classic, and a catch-tower visit with
-a Kuiper train in Neon) and the Barlow fonts (SIL OFL) also used by the Android watch face.
+a Saturn flyby and the ISS passing, the Sky Calendar and history chart with Geminid meteors in
+Sky, night mode with a James Webb flyby, a total solar eclipse in German in Classic, and a
+total lunar eclipse during a catch-tower visit with a Kuiper train in Neon) and the Barlow fonts (SIL OFL) also used by the Android watch face.
 """
 import math
 import random
@@ -117,8 +117,8 @@ if __name__ == "__main__":
     banner()
     screenshot("store-src/capture-overview.png", "screenshot-1-overview")
     screenshot("store-src/capture-sky.png", "screenshot-2-sky-calendar")
-    # The Snap Store takes up to five images; the rest show night mode and the space
-    # animations (in the Classic and Neon themes).
+    # The Snap Store takes up to five images; the rest show night mode and the Sky Calendar's
+    # eclipses (in German in Classic, and in Neon at the catch tower).
     screenshot("store-src/capture-night.png", "screenshot-3-night-mode")
-    screenshot("store-src/capture-jupiter.png", "screenshot-4-jupiter")
-    screenshot("store-src/capture-tower.png", "screenshot-5-catch-tower")
+    screenshot("store-src/capture-solar.png", "screenshot-4-solar-eclipse")
+    screenshot("store-src/capture-lunar.png", "screenshot-5-lunar-eclipse")
