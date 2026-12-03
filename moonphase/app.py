@@ -12,8 +12,8 @@ gi.require_version("Gtk", "4.0")
 gi.require_version("Adw", "1")
 from gi.repository import Adw, Gio, Gtk  # noqa: E402
 
-from . import __version__  # noqa: E402
-from .config import APP_ID  # noqa: E402
+from . import __version__, i18n  # noqa: E402
+from .config import APP_ID, Settings  # noqa: E402
 
 
 class MoonPhaseApp(Adw.Application):
@@ -25,6 +25,7 @@ class MoonPhaseApp(Adw.Application):
             # the application ID instead (each launch opens its own window).
             flags = Gio.ApplicationFlags.NON_UNIQUE
         super().__init__(application_id=APP_ID, flags=flags)
+        i18n.set_language(Settings.load().language)
         self.window = None
         about = Gio.SimpleAction.new("about", None)
         about.connect("activate", self._about)
@@ -54,8 +55,7 @@ class MoonPhaseApp(Adw.Application):
             website="https://github.com/jamieharwood/MoonPhase-uBuntu",
             issue_url="https://github.com/jamieharwood/MoonPhase-uBuntu/issues",
             license_type=Gtk.License.MIT_X11,
-            comments="Moon phase, solar system distances, deep-space probes, "
-                     "Earth and LEO data, as a native Ubuntu app.",
+            comments=i18n.t("u_about_comments"),
         )
         dlg.present()
 

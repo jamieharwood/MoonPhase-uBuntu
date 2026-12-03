@@ -10,7 +10,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from datetime import date, datetime, timezone
 
-from . import astro
+from . import astro, i18n
 
 METEOR_SHOWER, SOLAR_ECLIPSE, LUNAR_ECLIPSE = "meteor_shower", "solar_eclipse", "lunar_eclipse"
 ICONS = {METEOR_SHOWER: "🌠", SOLAR_ECLIPSE: "🌑", LUNAR_ECLIPSE: "🌕"}
@@ -123,7 +123,24 @@ def upcoming(from_date: date, count: int = 8) -> list[SkyEvent]:
 
 def days_text(days: int) -> str:
     if days == 0:
-        return "today"
+        return i18n.t("days_today")
     if days == 1:
-        return "tomorrow"
-    return f"in {days} days"
+        return i18n.t("days_tomorrow")
+    return i18n.t("days_in", days)
+
+
+def sky_key(lit: int) -> str:
+    """The translation key for how dark a shower's peak night is."""
+    return "sky_dark" if lit <= 25 else "sky_some_moon" if lit <= 60 else "sky_bright_moon"
+
+
+def name_text(e: SkyEvent) -> str:
+    """The event's name in the current language."""
+    return i18n.t(("shower_" if e.kind == METEOR_SHOWER else "ecl_") + e.key)
+
+
+def detail_text(e: SkyEvent) -> str:
+    """A shower's rate and moonlight, or where an eclipse is seen, in the current language."""
+    if e.kind == METEOR_SHOWER:
+        return i18n.t("shower_detail", e.zhr, e.moon_lit, i18n.t(sky_key(e.moon_lit)))
+    return i18n.t(f"ecl_{e.date:%Y_%m_%d}")

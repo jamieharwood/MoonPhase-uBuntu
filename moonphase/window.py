@@ -14,14 +14,15 @@ gi.require_version("Gtk", "4.0")
 gi.require_version("Adw", "1")
 from gi.repository import Adw, Gio, GLib, Gtk  # noqa: E402
 
-from . import astro, awtrix, fetchers, history, skyevents, themes, widgets  # noqa: E402
+from . import astro, awtrix, fetchers, history, i18n, skyevents, themes, widgets  # noqa: E402
+from .i18n import plural, t  # noqa: E402
 from .config import DATA_DIR, Settings  # noqa: E402
 from .widgets import HistoryChart, MoonView, PhaseIcon  # noqa: E402
 
 log = logging.getLogger(__name__)
 
 UNITS = [("au", "AU"), ("km", "km"), ("mi", "mi")]
-RANGES = [(7, "7 days"), (14, "14 days"), (30, "30 days"), (90, "90 days"), (365, "365 days"), (None, "All")]
+RANGES = [7, 14, 30, 90, 365, None]     # days of history in the chart; None = all
 
 CSS = b"""
 .mp-card { padding: 14px 16px; }
@@ -43,6 +44,30 @@ PHASE_FRACTION_BY_NAME = {"New Moon": 0.0, "Waxing Crescent": 0.125, "First Quar
                           "Waxing Gibbous": 0.375, "Full Moon": 0.5, "Waning Gibbous": 0.625,
                           "Last Quarter": 0.75, "Waning Crescent": 0.875}
 
+# astro's English labels -> translation keys
+KP_KEYS = {"Quiet": "kp_quiet", "Unsettled": "kp_unsettled", "Active": "kp_active", "Storm ⚡": "kp_storm",
+           "Unavailable": "kp_unavailable"}
+SUN_KEYS = {"Polar Night": "u_polar_night", "Midnight Sun": "u_midnight_sun"}
+GROUP_KEYS = {"Moon": "mg_moon", "Solar System": "mg_solar", "Deep Space": "mg_probes", "Earth": "mg_earth",
+              "Near Earth": "mg_leo", "Upcoming Events": "mg_events"}
+PLANETS = ("Mercury", "Venus", "Earth", "Mars", "Jupiter", "Saturn", "Uranus", "Neptune", "Pluto")
+
+
+def phase_name(name: str) -> str:
+    """A phase name from astro ("Waxing Gibbous"), translated."""
+    return t("phase_" + name.lower().replace(" ", "_")) if name in PHASE_FRACTION_BY_NAME else name
+
+
+def metric_label(key: str, label: str) -> str:
+    try:
+        return t("m_" + key)
+    except KeyError:
+        return label
+
+
+def range_label(days) -> str:
+    return t("range_all") if days is None else t("range_days", days)
+
 
 def _dist_from_au(au: float, units: str, decimals: int = 3) -> str:
     """Solar System or Deep Space distance stored in AU, in the chosen units.
@@ -50,10 +75,10 @@ def _dist_from_au(au: float, units: str, decimals: int = 3) -> str:
     if au <= 0:
         return "—"
     if units == "km":
-        return f"{au * astro.KM_PER_AU:,.0f} km"
+        return f"{i18n.number(au * astro.KM_PER_AU)} km"
     if units == "mi":
-        return f"{au * astro.KM_PER_AU / astro.KM_PER_MILE:,.0f} mi"
-    return f"{au:.{decimals}f} AU"
+        return f"{i18n.number(au * astro.KM_PER_AU / astro.KM_PER_MILE)} mi"
+    return f"{i18n.number(au, decimals)} AU"
 
 
 def _near_km(km: float, units: str) -> str:
@@ -62,8 +87,8 @@ def _near_km(km: float, units: str) -> str:
     if km is None or km <= 0:
         return "—"
     if units == "mi":
-        return f"{km / astro.KM_PER_MILE:,.0f} mi"
-    return f"{km:,.0f} km"
+        return f"{i18n.number(km / astro.KM_PER_MILE)} mi"
+    return f"{i18n.number(km)} km"
 
 
 def _moon_date(when, now: datetime | None = None) -> str:
@@ -73,12 +98,12 @@ def _moon_date(when, now: datetime | None = None) -> str:
     now = now or datetime.now(timezone.utc)
     days = round((when - now).total_seconds() / 86400)
     local = when.astimezone()
-    label = f"{local.day} {local.strftime('%b')}"
+    label = i18n.short_date(local)
     if days <= 0:
-        return "Tonight"
+        return t("stat_tonight")
     if days == 1:
-        return f"Tomorrow · {label}"
-    return f"{label} · {days} days"
+        return t("w_tomorrow_date", label)
+    return f"{label} · {plural('days_count', days)}"
 
 
 def _num(v, fmt="{:,}") -> str:
@@ -86,7 +111,7 @@ def _num(v, fmt="{:,}") -> str:
 
 
 def _count(v) -> str:
-    return f"{v:,}" if v is not None and v > 0 else "—"
+    return i18n.number(v) if v is not None and v > 0 else "—"
 
 
 class Card(Gtk.Box):
@@ -200,15 +225,14 @@ class MainWindow(Adw.ApplicationWindow):
 
     def _build_header(self) -> Adw.HeaderBar:
         hb = Adw.HeaderBar()
-        self.refresh_btn = Gtk.Button(icon_name="view-refresh-symbolic", tooltip_text="Refresh now (F5)")
+        self.refresh_btn = Gtk.Button(icon_name="view-refresh-symbolic", tooltip_text=t("u_refresh_tip"))
         self.refresh_btn.connect("clicked", lambda *_: self.refresh(force=True))
         hb.pack_start(self.refresh_btn)
         self.spinner = Gtk.Spinner()
         hb.pack_start(self.spinner)
 
         self.units_dd = Gtk.DropDown.new_from_strings([u[1] for u in UNITS])
-        self.units_dd.set_tooltip_text("Units for Solar System and Deep Space distances "
-                                       "(near-Earth values use km or mi)")
+        self.units_dd.set_tooltip_text(t("w_units_title"))
         self.units_dd.set_selected([u[0] for u in UNITS].index(self.settings.units)
                                    if self.settings.units in dict(UNITS) else 0)
         self.units_dd.connect("notify::selected", self._on_units)
@@ -216,20 +240,20 @@ class MainWindow(Adw.ApplicationWindow):
         menu = Gio.Menu()
         theme_menu = Gio.Menu()
         for key, label in themes.CHOICES:
-            item = Gio.MenuItem.new(label, None)
+            item = Gio.MenuItem.new(t("u_theme_system") if key == themes.SYSTEM else t("theme_" + key), None)
             item.set_action_and_target_value("win.theme", GLib.Variant.new_string(key))
             theme_menu.append_item(item)
-        menu.append("Night Mode", "win.night")
-        menu.append_submenu("Theme", theme_menu)
-        menu.append("Preferences", "win.preferences")
+        menu.append(t("u_night_mode_menu"), "win.night")
+        menu.append_submenu(t("theme_title"), theme_menu)
+        menu.append(t("u_preferences"), "win.preferences")
         hist = Gio.Menu()
-        hist.append("Populate Past…", "win.populate")
-        hist.append("Export CSV…", "win.export")
-        hist.append("Reset History…", "win.reset")
+        hist.append(t("u_populate_menu"), "win.populate")
+        hist.append(t("u_export_menu"), "win.export")
+        hist.append(t("u_reset_menu"), "win.reset")
         menu.append_section(None, hist)
-        menu.append("Keyboard Shortcuts", "win.show-help-overlay")
-        menu.append("About Orbitly", "app.about")
-        mb = Gtk.MenuButton(icon_name="open-menu-symbolic", menu_model=menu, tooltip_text="Main menu")
+        menu.append(t("u_shortcuts"), "win.show-help-overlay")
+        menu.append(t("u_about"), "app.about")
+        mb = Gtk.MenuButton(icon_name="open-menu-symbolic", menu_model=menu, tooltip_text=t("u_main_menu"))
         hb.pack_end(mb)
         hb.pack_end(self.units_dd)
         self.status_lbl = Gtk.Label(css_classes=["dim-label", "caption"])
@@ -264,8 +288,8 @@ class MainWindow(Adw.ApplicationWindow):
             getattr(flow, f"set_margin_{side}")(16)
 
         # Moon (hero)
-        self.moon_card = Card("🌙 Moon Phase")
-        self.moon_style = Gtk.ToggleButton(label="ASCII", tooltip_text="Show ASCII art instead of the animated moon")
+        self.moon_card = Card(t("card_moon"))
+        self.moon_style = Gtk.ToggleButton(label="ASCII", tooltip_text=t("u_ascii_tip"))
         self.moon_style.set_active(self.settings.moon_style == "ascii")
         self.moon_style.add_css_class("flat")
         self.moon_style.connect("toggled", self._on_moon_style)
@@ -279,13 +303,13 @@ class MainWindow(Adw.ApplicationWindow):
         self.moon_card.append(self.moon_stack)
         self.illum_lbl = Gtk.Label(css_classes=["mp-hero", "mp-moon"])
         self.moon_card.append(self.illum_lbl)
-        self.moon_card.append(Gtk.Label(label="ILLUMINATED", css_classes=["mp-hero-label"]))
+        self.moon_card.append(Gtk.Label(label=t("moon_illuminated").upper(), css_classes=["mp-hero-label"]))
         self.phase_lbl = Gtk.Label(css_classes=["mp-big", "mp-moon"])
         self.moon_card.append(self.phase_lbl)
 
         cycle = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6, margin_top=4)
         cycle_head = Gtk.Box()
-        cycle_head.append(Gtk.Label(label="Lunar cycle", xalign=0, hexpand=True, css_classes=["mp-key"]))
+        cycle_head.append(Gtk.Label(label=t("moon_lunar_cycle"), xalign=0, hexpand=True, css_classes=["mp-key"]))
         self.cycle_day_lbl = Gtk.Label(xalign=1, css_classes=["mp-value"])
         cycle_head.append(self.cycle_day_lbl)
         cycle.append(cycle_head)
@@ -298,55 +322,59 @@ class MainWindow(Adw.ApplicationWindow):
             strip.append(icon)
         cycle.append(strip)
         self.moon_card.append(cycle)
-        for k in ("Next new moon", "Next full moon", "Distance"):
-            self.moon_card.row(k, k, "")
+        for k, key in (("Next new moon", "moon_next_new"), ("Next full moon", "moon_next_full"),
+                       ("Distance", "stat_distance")):
+            self.moon_card.row(k, t(key), "")
         self.moon_card.use_grid()
 
         # Solar system (all distances from the Sun)
-        self.sol_card = Card("☀️ Solar System")
-        self.sol_card.row("_h", "Sun →", "Distance", "Light travel", header=True)
-        for p in ("Mercury", "Venus", "Earth", "Mars", "Jupiter", "Saturn", "Uranus", "Neptune", "Pluto"):
-            self.sol_card.row(p, p, "", "")
+        self.sol_card = Card(t("card_solar"))
+        self.sol_card.row("_h", t("col_sun_from"), t("col_distance"), t("u_light_travel"), header=True)
+        for p in PLANETS:
+            self.sol_card.row(p, t("planet_" + p.lower()), "", "")
         self.sol_card.use_grid()
 
         # Earth
-        self.earth_card = Card("🌍 Earth")
-        for k in ("Orbital Speed", "Speed", "Daylight Hours", "Sunrise (UTC~)", "Sunset (UTC~)",
-                  "Axial Tilt", "Aurora Kp Index", "Location"):
-            self.earth_card.row(k, k, "")
+        self.earth_card = Card(t("card_earth"))
+        for k, key in (("Orbital Speed", "earth_orbital_speed"), ("Speed", "earth_speed"),
+                       ("Daylight Hours", "earth_daylight"), ("Sunrise (UTC~)", "earth_sunrise"),
+                       ("Sunset (UTC~)", "earth_sunset"), ("Axial Tilt", "earth_axial_tilt"),
+                       ("Aurora Kp Index", "earth_aurora_kp"), ("Location", "u_location")):
+            self.earth_card.row(k, t(key), "")
         self.earth_card.use_grid()
 
         # Near Earth: stations, constellations and people in space (rows rebuilt on render)
-        self.near_card = Card("🛰️ Near Earth")
+        self.near_card = Card(t("card_near"))
         self.near_card.use_grid()
         self.crew_note = Gtk.Label(xalign=0, css_classes=["mp-note"], visible=False)
         self.near_card.append(self.crew_note)
 
         # Deep space (distances from Earth)
-        self.deep_card = Card("🚀 Deep Space")
+        self.deep_card = Card(t("card_deep"))
         for k in ("James Webb (L2)", "Voyager 1", "Voyager 2", "New Horizons"):
             self.deep_card.row(k, k, "")
         self.deep_card.use_grid()
 
         # Events
-        self.events_card = Card("📅 Upcoming Events")
+        self.events_card = Card(t("card_events"))
         self.events_card.use_grid()
 
         # Sky calendar: meteor shower peaks and eclipses (rows rebuilt on render)
-        self.sky_card = Card("🌠 Sky Calendar")
+        self.sky_card = Card(t("u_card_sky"))
         self.sky_card.grid.set_row_spacing(2)
         self.sky_card.use_grid()
 
         # History
-        self.hist_card = Card("📊 Historical Data")
+        self.hist_card = Card(t("card_history"))
         controls = Gtk.Box(spacing=8)
         self._metric_keys = [m[0] for m in history.METRICS]
-        self.metric_dd = Gtk.DropDown.new_from_strings([f"{m[2]} · {m[1]}" for m in history.METRICS])
+        self.metric_dd = Gtk.DropDown.new_from_strings(
+            [f"{t(GROUP_KEYS.get(g, 'mg_moon'))} · {metric_label(k, label)}" for k, label, g in history.METRICS])
         self.metric_dd.set_hexpand(True)
         self.metric_dd.set_enable_search(True)
-        self.range_dd = Gtk.DropDown.new_from_strings([r[1] for r in RANGES])
+        self.range_dd = Gtk.DropDown.new_from_strings([range_label(r) for r in RANGES])
         self.range_dd.set_selected(2)
-        csv_btn = Gtk.Button(label="↓ CSV", tooltip_text="Export this metric as CSV")
+        csv_btn = Gtk.Button(label="↓ CSV", tooltip_text=t("u_csv_tip"))
         csv_btn.connect("clicked", self._export_csv)
         for w in (self.metric_dd, self.range_dd, csv_btn):
             controls.append(w)
@@ -386,7 +414,7 @@ class MainWindow(Adw.ApplicationWindow):
 
     def refresh(self, force: bool = False):
         if self._busy:
-            self.toast("A refresh is already running")
+            self.toast(t("w_toast_running"))
             return
         self._busy = True
         self.spinner.start()
@@ -418,9 +446,9 @@ class MainWindow(Adw.ApplicationWindow):
         self._save_history(s)
         self._maybe_notify(s)
         if err:
-            self.toast(f"Live data error: {err}")
+            self.toast(t("u_live_error", err))
         if pushed is not None:
-            self.toast(f"Pushed {pushed} metrics to Awtrix" if pushed else "Awtrix device unreachable")
+            self.toast(plural("u_awtrix_pushed", pushed) if pushed else t("u_awtrix_unreachable"))
         return GLib.SOURCE_REMOVE
 
     def _on_minute(self):
@@ -443,10 +471,10 @@ class MainWindow(Adw.ApplicationWindow):
 
         # Moon
         self.illum_lbl.set_label(f"{s.moonIlluminationPercent}%")
-        self.phase_lbl.set_label(s.moonPhaseName)
+        self.phase_lbl.set_label(phase_name(s.moonPhaseName))
         self.moon_view.set_phase(s.moonPhaseFraction)
         self.ascii_lbl.set_label("\n".join(s.moonAsciiArt))
-        self.cycle_day_lbl.set_label(f"Day {s.moonAgeDays} of {astro.SYNODIC_MONTH:.1f}")
+        self.cycle_day_lbl.set_label(t("moon_cycle_day", s.moonAgeDays, i18n.number(astro.SYNODIC_MONTH, 1)))
         self.cycle_bar.set_fraction(max(0.0, min(1.0, s.moonAgeDays / astro.SYNODIC_MONTH)))
         current = PHASE_FRACTION_BY_NAME.get(s.moonPhaseName, s.moonPhaseFraction)
         for icon in self.phase_icons:
@@ -466,41 +494,43 @@ class MainWindow(Adw.ApplicationWindow):
         # Earth
         e = self.earth_card
         if u == "mi":
-            e.set("Orbital Speed", f"{s.earthSpeedKmPerSec / astro.KM_PER_MILE:.2f} mi/s")
-            e.set("Speed", f"{s.earthSpeedKmPerHour / astro.KM_PER_MILE:,.0f} mph")
+            e.set("Orbital Speed", f"{i18n.number(s.earthSpeedKmPerSec / astro.KM_PER_MILE, 2)} mi/s")
+            e.set("Speed", f"{i18n.number(s.earthSpeedKmPerHour / astro.KM_PER_MILE)} mph")
         else:
-            e.set("Orbital Speed", f"{s.earthSpeedKmPerSec:.2f} km/s")
-            e.set("Speed", f"{s.earthSpeedKmPerHour:,.0f} km/h")
-        e.set("Daylight Hours", f"{s.daylightHours:.2f} h")
-        e.set("Sunrise (UTC~)", s.sunriseTime)
-        e.set("Sunset (UTC~)", s.sunsetTime)
-        e.set("Axial Tilt", f"{s.earthAxialTiltDegrees:.3f}°")
+            e.set("Orbital Speed", f"{i18n.number(s.earthSpeedKmPerSec, 2)} km/s")
+            e.set("Speed", f"{i18n.number(s.earthSpeedKmPerHour)} km/h")
+        e.set("Daylight Hours", f"{i18n.number(s.daylightHours, 2)} h")
+        e.set("Sunrise (UTC~)", t(SUN_KEYS[s.sunriseTime]) if s.sunriseTime in SUN_KEYS else s.sunriseTime)
+        e.set("Sunset (UTC~)", t(SUN_KEYS[s.sunsetTime]) if s.sunsetTime in SUN_KEYS else s.sunsetTime)
+        e.set("Axial Tilt", f"{i18n.number(s.earthAxialTiltDegrees, 3)}°")
         kp = s.auroraKpIndex
-        e.set("Aurora Kp Index", "—" if kp < 0 else f"{kp:.2f} ({astro.kp_activity(kp)})")
+        activity = astro.kp_activity(kp)
+        e.set("Aurora Kp Index", "—" if kp < 0 else
+              f"{i18n.number(kp, 2)} ({t(KP_KEYS[activity]) if activity in KP_KEYS else activity})")
         kp_lbl = e._rows["Aurora Kp Index"][1]
         (kp_lbl.add_css_class if kp >= 5 else kp_lbl.remove_css_class)("mp-storm")
-        e.set("Location", f"{s.latitude:.4f}°, {s.longitude:.4f}°")
+        e.set("Location", t("u_coords", f"{i18n.number(s.latitude, 4, False)}°", f"{i18n.number(s.longitude, 4, False)}°"))
 
         # Near Earth: altitudes always in km (or mi), never AU
         n = self.near_card
         n.clear_rows()
-        n.row("_h1", "Stations & telescopes", "Altitude", header=True)
+        n.row("_h1", t("near_stations"), t("near_altitude"), header=True)
         n.row("ISS", "ISS", _near_km(s.issAltitudeKm, u))
         n.row("Tiangong", "Tiangong", _near_km(s.tiangongAltitudeKm, u))
         n.row("Hubble", "Hubble", _near_km(s.hubbleAltitudeKm, u))
-        n.row("_h2", "Constellations", "Satellites", header=True)
+        n.row("_h2", t("near_constellations"), t("near_satellites"), header=True)
         n.row("Starlink", "Starlink", _count(s.starlinkSatelliteCount))
-        n.row("Kuiper", "Amazon Kuiper", _count(s.kuiperSatelliteCount))
+        n.row("Kuiper", t("leo_kuiper"), _count(s.kuiperSatelliteCount))
         if s.totalSatellitesInOrbit > 0:
-            n.row("Total", "Total in orbit", _count(s.totalSatellitesInOrbit))
-        n.row("_h3", "People in space", _count(s.totalPeopleInSpace), header=True)
+            n.row("Total", t("leo_total"), _count(s.totalSatellitesInOrbit))
+        n.row("_h3", t("near_people"), _count(s.totalPeopleInSpace), header=True)
         if s.craftOccupancy:
             for craft, count in s.craftOccupancy.items():
-                n.row("craft" + craft, craft, str(count))
+                n.row("craft" + craft, craft, i18n.number(count))
         else:
-            n.row("_none", "Waiting for live data…" if self._busy else "Unavailable", "")
+            n.row("_none", t("waiting_live") if self._busy else t("unavailable"), "")
         self.crew_note.set_visible(s.issCrew > 0)
-        self.crew_note.set_label(f"★ aboard the ISS · {s.issCrew} crew" if s.issCrew > 0 else "")
+        self.crew_note.set_label(plural("near_iss_note", s.issCrew) if s.issCrew > 0 else "")
 
         # Deep space: distances from Earth
         d = self.deep_card
@@ -512,11 +542,12 @@ class MainWindow(Adw.ApplicationWindow):
         # Events, soonest first (the full moon lives on the Moon card)
         ev = self.events_card
         ev.clear_rows()
-        events = sorted([("Summer Solstice", s.daysUntilSummerSolstice), ("Winter Solstice", s.daysUntilWinterSolstice),
-                         ("Perihelion", s.daysUntilPerihelion), ("Aphelion", s.daysUntilAphelion)],
+        events = sorted([("ev_summer_solstice", s.daysUntilSummerSolstice),
+                         ("ev_winter_solstice", s.daysUntilWinterSolstice),
+                         ("ev_perihelion", s.daysUntilPerihelion), ("ev_aphelion", s.daysUntilAphelion)],
                         key=lambda x: x[1])
-        for name, days in events:
-            ev.row(name, name, "today" if days == 0 else f"{days} day{'s' if days != 1 else ''}")
+        for key, days in events:
+            ev.row(key, t(key), t("days_today") if days == 0 else plural("days_count", days))
 
         # Sky calendar, soonest first. In night mode the colour emoji are left out.
         sky = self.sky_card
@@ -524,12 +555,14 @@ class MainWindow(Adw.ApplicationWindow):
         today = s.timestamp.astimezone().date()
         night = self.settings.night_mode
         for i, e in enumerate(skyevents.upcoming(today, 8)):
-            name = e.name if night else f"{e.icon} {e.name}"
-            when = f"{e.date.day} {e.date:%b %Y} · {skyevents.days_text(e.days_from(today))}"
+            name = skyevents.name_text(e)
+            if not night:
+                name = f"{e.icon} {name}"
+            when = f"{i18n.short_date(e.date, year=True)} · {skyevents.days_text(e.days_from(today))}"
             sky.row(f"e{i}", name, when)
-            sky.note(f"n{i}", e.detail)
+            sky.note(f"n{i}", skyevents.detail_text(e))
 
-        self.status_lbl.set_label("Updated " + s.timestamp.astimezone().strftime("%H:%M"))
+        self.status_lbl.set_label(t("u_updated", s.timestamp.astimezone().strftime("%H:%M")))
 
     # ── History ──────────────────────────────────────────────────────────────
 
@@ -548,8 +581,8 @@ class MainWindow(Adw.ApplicationWindow):
         except Exception as exc:  # noqa: BLE001
             log.warning("history unavailable: %s", exc)
             self.store = None
-            self.hist_status.set_label(f"History unavailable: {exc}")
-            self.chart.set_data([], "", "History store unavailable — check Preferences")
+            self.hist_status.set_label(t("u_history_unavailable", exc))
+            self.chart.set_data([], "", t("u_history_store_unavailable"))
             return
         self._load_chart()
 
@@ -569,23 +602,27 @@ class MainWindow(Adw.ApplicationWindow):
         if not self.store:
             return
         key, label, _ = self._current_metric()
-        days = RANGES[self.range_dd.get_selected()][0]
+        days = RANGES[self.range_dd.get_selected()]
         try:
             pts = self.store.query(key, days)
             total = self.store.count()
         except Exception as exc:  # noqa: BLE001
-            self.hist_status.set_label(f"History error: {exc}")
+            self.hist_status.set_label(t("u_history_error", exc))
             return
-        self.chart.set_data(pts, label)
-        self.hist_status.set_label(f"{len(pts)} points shown · {total} snapshots stored in {self.store.name}")
+        self.chart.set_data(pts, metric_label(key, label), t("history_no_data"))
+        self.hist_status.set_label(f"{plural('u_points_shown', len(pts))} · "
+                                   f"{plural('u_snapshots_stored', total, total, self._store_name())}")
+
+    def _store_name(self) -> str:
+        return t("u_local_sqlite") if self.store.name == "Local (SQLite)" else self.store.name
 
     def _export_csv(self, *_):
         if not self.store:
-            self.toast("History is not enabled")
+            self.toast(t("u_history_disabled"))
             return
         key, _, _ = self._current_metric()
-        days = RANGES[self.range_dd.get_selected()][0]
-        dlg = Gtk.FileDialog(title="Export CSV", initial_name=f"moonphase-{key}.csv")
+        days = RANGES[self.range_dd.get_selected()]
+        dlg = Gtk.FileDialog(title=t("u_export_title"), initial_name=f"moonphase-{key}.csv")
 
         def done(d, res):
             try:
@@ -595,22 +632,20 @@ class MainWindow(Adw.ApplicationWindow):
             data = history.to_csv(key, self.store.query(key, days))
             with open(f.get_path(), "w", encoding="utf-8") as fh:
                 fh.write(data)
-            self.toast(f"Saved {os.path.basename(f.get_path())}")
+            self.toast(t("u_saved", os.path.basename(f.get_path())))
 
         dlg.save(self, None, done)
 
     def _populate(self, *_):
         if not self.store:
-            self.toast("History is not enabled")
+            self.toast(t("u_history_disabled"))
             return
-        dlg = Adw.MessageDialog(transient_for=self, heading="Populate Past",
-                                body="Backfill history with calculated values for the past N days. "
-                                     "Live LEO and aurora values can't be reconstructed and are stored as 0.")
+        dlg = Adw.MessageDialog(transient_for=self, heading=t("u_populate_title"), body=t("u_populate_body"))
         spin = Gtk.SpinButton.new_with_range(1, 365, 1)
         spin.set_value(30)
         dlg.set_extra_child(spin)
-        dlg.add_response("cancel", "Cancel")
-        dlg.add_response("go", "Populate")
+        dlg.add_response("cancel", t("u_cancel"))
+        dlg.add_response("go", t("u_populate"))
         dlg.set_response_appearance("go", Adw.ResponseAppearance.SUGGESTED)
 
         def on_resp(_d, r):
@@ -621,7 +656,7 @@ class MainWindow(Adw.ApplicationWindow):
 
             def work():
                 n = history.backfill(store, days, lat, lon)
-                GLib.idle_add(lambda: (self.toast(f"Added {n} historical snapshots"), self._load_chart()) and False)
+                GLib.idle_add(lambda: (self.toast(plural("u_added", n)), self._load_chart()) and False)
 
             threading.Thread(target=work, daemon=True).start()
 
@@ -630,19 +665,19 @@ class MainWindow(Adw.ApplicationWindow):
 
     def _reset_history(self, *_):
         if not self.store:
-            self.toast("History is not enabled")
+            self.toast(t("u_history_disabled"))
             return
-        dlg = Adw.MessageDialog(transient_for=self, heading="Reset History?",
-                                body=f"This permanently deletes every stored snapshot in {self.store.name}.")
-        dlg.add_response("cancel", "Cancel")
-        dlg.add_response("delete", "Delete All")
+        dlg = Adw.MessageDialog(transient_for=self, heading=t("u_reset_title"),
+                                body=t("u_reset_body", self._store_name()))
+        dlg.add_response("cancel", t("u_cancel"))
+        dlg.add_response("delete", t("u_delete_all"))
         dlg.set_response_appearance("delete", Adw.ResponseAppearance.DESTRUCTIVE)
 
         def on_resp(_d, r):
             if r == "delete":
                 self.store.clear()
                 self._load_chart()
-                self.toast("History cleared")
+                self.toast(t("u_history_cleared"))
 
         dlg.connect("response", on_resp)
         dlg.present()
@@ -654,12 +689,12 @@ class MainWindow(Adw.ApplicationWindow):
             return
         alerts = []
         if s.auroraKpIndex >= 5:
-            alerts.append(("aurora", "🌌 Aurora Alert — Geomagnetic Storm!",
-                           f"Kp {s.auroraKpIndex:.1f}: visible aurora may be possible at mid-latitudes."))
+            alerts.append(("aurora", t("notif_aurora_title"), t("notif_aurora_body", s.auroraKpIndex)))
         if s.daysUntilFullMoon == 0:
-            alerts.append(("full0", "🌕 Full Moon Tonight!", f"{s.moonIlluminationPercent}% illuminated."))
+            alerts.append(("full0", t("notif_full_tonight_title"), t("notif_full_tonight_body", s.moonIlluminationPercent)))
         elif s.daysUntilFullMoon == 1:
-            alerts.append(("full1", "🌔 Full Moon Tomorrow", f"{s.moonIlluminationPercent}% illuminated tonight."))
+            alerts.append(("full1", t("notif_full_tomorrow_title"),
+                           t("notif_full_tomorrow_body", s.moonIlluminationPercent)))
         for key, title, body in alerts:
             if time.time() - self._notified.get(key, 0) < 6 * 3600:
                 continue
@@ -731,19 +766,16 @@ class MainWindow(Adw.ApplicationWindow):
 
     def _show_prefs(self, *_):
         s = self.settings
-        win = Adw.PreferencesWindow(transient_for=self, modal=True, title="Preferences")
+        win = Adw.PreferencesWindow(transient_for=self, modal=True, title=t("u_preferences"))
         page = Adw.PreferencesPage()
         win.add(page)
 
-        display = Adw.PreferencesGroup(title="Display")
-        night = Adw.SwitchRow(title="Night mode", subtitle="Dark red, protects night vision. Replaces the theme.",
-                              active=s.night_mode)
+        display = Adw.PreferencesGroup(title=t("u_display"))
+        night = Adw.SwitchRow(title=t("u_night_mode"), subtitle=t("u_night_mode_sub"), active=s.night_mode)
         night.connect("notify::active",
                       lambda row, _p: self.night_act.change_state(GLib.Variant.new_boolean(row.get_active())))
         display.add(night)
-        tours = Adw.SwitchRow(title="Space animations",
-                              subtitle="Now and then the rocket leaves the Moon to tour the window, visit the catch tower or orbit a planet, and spacecraft pass overhead",
-                              active=s.rocket_tours)
+        tours = Adw.SwitchRow(title=t("u_animations"), subtitle=t("u_animations_sub"), active=s.rocket_tours)
 
         def on_tours(row, _p):
             s.rocket_tours = row.get_active()
@@ -751,42 +783,56 @@ class MainWindow(Adw.ApplicationWindow):
             s.save()
         tours.connect("notify::active", on_tours)
         display.add(tours)
+
+        # Language: the window's text is built once, so a change applies on the next start.
+        codes = [i18n.SYSTEM, *i18n.LANGUAGES]
+        lang = Adw.ComboRow(title=t("w_language"), subtitle=t("u_language_sub"),
+                            model=Gtk.StringList.new([t("u_language_system")] + [i18n.NAMES[c] for c in i18n.LANGUAGES]))
+        lang.set_selected(codes.index(s.language) if s.language in codes else 0)
+
+        def on_language(row, _p):
+            choice = codes[row.get_selected()]
+            if choice != s.language:
+                s.language = choice
+                s.save()
+                self.toast(t("u_language_restart"))
+        lang.connect("notify::selected", on_language)
+        display.add(lang)
         page.add(display)
 
-        loc = Adw.PreferencesGroup(title="Location", description="Used for daylight, sunrise and sunset")
+        loc = Adw.PreferencesGroup(title=t("u_location"), description=t("u_location_sub"))
         lat = Adw.SpinRow.new_with_range(-90, 90, 0.0001)
-        lat.set_title("Latitude")
-        lat.set_subtitle("Positive = North")
+        lat.set_title(t("u_latitude"))
+        lat.set_subtitle(t("u_latitude_sub"))
         lat.set_digits(4)
         lat.set_value(s.latitude)
         lon = Adw.SpinRow.new_with_range(-180, 180, 0.0001)
-        lon.set_title("Longitude")
-        lon.set_subtitle("Positive = East")
+        lon.set_title(t("u_longitude"))
+        lon.set_subtitle(t("u_longitude_sub"))
         lon.set_digits(4)
         lon.set_value(s.longitude)
         loc.add(lat)
         loc.add(lon)
         page.add(loc)
 
-        hist = Adw.PreferencesGroup(title="History")
-        h_on = Adw.SwitchRow(title="Store history", active=s.history_enabled)
-        backend = Adw.ComboRow(title="Storage", model=Gtk.StringList.new(["Local (SQLite)", "MongoDB"]))
+        hist = Adw.PreferencesGroup(title=t("u_history"))
+        h_on = Adw.SwitchRow(title=t("u_store_history"), active=s.history_enabled)
+        backend = Adw.ComboRow(title=t("u_storage"), model=Gtk.StringList.new([t("u_local_sqlite"), "MongoDB"]))
         backend.set_selected(1 if s.history_backend == "mongodb" else 0)
-        uri = Adw.EntryRow(title="MongoDB URI")
+        uri = Adw.EntryRow(title=t("u_mongo_uri"))
         uri.set_text(s.mongodb_uri)
         keep = Adw.SpinRow.new_with_range(0, 3650, 1)
-        keep.set_title("Retention (days)")
-        keep.set_subtitle("0 = keep everything")
+        keep.set_title(t("u_retention"))
+        keep.set_subtitle(t("u_retention_sub"))
         keep.set_value(s.history_retention_days)
         for r in (h_on, backend, uri, keep):
             hist.add(r)
         page.add(hist)
 
-        other = Adw.PreferencesGroup(title="Integrations")
-        notif = Adw.SwitchRow(title="Desktop notifications", subtitle="Aurora storms and full moon",
-                              active=s.notifications)
-        aw_on = Adw.SwitchRow(title="Push to Awtrix clock", active=s.awtrix_enabled)
-        aw_host = Adw.EntryRow(title="Awtrix URL")
+        other = Adw.PreferencesGroup(title=t("u_integrations"))
+        notif = Adw.SwitchRow(title=t("u_notifications"), subtitle=t("u_notifications_sub"), active=s.notifications)
+        aw_on = Adw.SwitchRow(title=t("u_awtrix"), active=s.awtrix_enabled)
+        aw_host = Adw.EntryRow(title=t("u_awtrix_url"))
         aw_host.set_text(s.awtrix_host)
         for r in (notif, aw_on, aw_host):
             other.add(r)
