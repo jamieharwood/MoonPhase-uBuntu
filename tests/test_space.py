@@ -27,6 +27,12 @@ class PlanetTrips(unittest.TestCase):
             self.assertIn(name, kinds)
             self.assertIn(name, flight.PLANETS)
 
+    def test_the_deep_space_probes_have_outings_too(self):
+        kinds = {k for k, _ in flight.OUTING_SHARES}
+        for name in ("jwst", "voyager1", "voyager2", "new_horizons"):
+            self.assertIn(name, kinds)
+            self.assertIn(name, flight.PROBES)
+
     def test_starts_and_ends_home_like_the_loop(self):
         for name in FLYBYS:
             for seed in range(5):

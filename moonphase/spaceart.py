@@ -4,6 +4,8 @@
   markings turn with the planet: Mercury's craters, Venus's cloud chevrons, Jupiter's belts
   and Great Red Spot, Saturn's rings, Uranus's near-vertical rings, Neptune's Great Dark Spot
   and Pluto's bright "heart" (Mars is ``moonart``'s).
+* ``draw_probe`` (via ``draw_planet``): the deep-space probes the rocket also visits, James
+  Webb, Voyager 1 and 2 and New Horizons.
 * ``draw_craft``: the ISS, the Tiangong space station, the Hubble Space Telescope, and
   Starlink and Amazon Kuiper satellites, drawn from above with their real layouts, in proportion, with the
   direction of travel up.
@@ -35,7 +37,8 @@ URANUS_RINGS = (1.55, 1.62, 1.7)
 
 def planet_reach(name: str) -> float:
     """How far, in planet radii, a planet's drawing reaches from its centre (rings and glow)."""
-    return {"saturn": 2.32, "uranus": 1.75}.get(name, 1.22)
+    return {"saturn": 2.32, "uranus": 1.75, "jwst": 1.15, "voyager1": 1.15, "voyager2": 1.15,
+            "new_horizons": 1.15}.get(name, 1.22)
 
 
 def _project(x, y, r, spin):
@@ -284,6 +287,222 @@ def _pluto(cr, x, y, r, spin):
     _shade(cr, x, y, r, (30, 15, 5))
 
 
+# ── Deep-space probes ────────────────────────────────────────────────────────
+# Visited like the planets (flight.PlanetTrip), drawn within ``r`` of their centre and
+# turning slowly as they drift.
+
+def _jwst(cr, r):
+    """James Webb: the five-layer sunshield, the bus and its solar array beneath, and the gold
+    honeycomb of 18 mirror segments above with the secondary mirror on its three struts."""
+    for k in range(5):                         # the layers, the top one last
+        d = (4 - k) * 0.035 * r
+        cr.move_to(-1.0 * r, 0.15 * r + d)
+        for px, py in ((-0.55, -0.18), (0.55, -0.18), (1.0, 0.15), (0.55, 0.5), (-0.55, 0.5)):
+            cr.line_to(px * r, py * r + d)
+        cr.close_path()
+        g = cairo.LinearGradient(0, -0.2 * r, 0, 0.6 * r)
+        _hex_stop(g, 0, "#e4d6ee" if k == 4 else "#b7a4c9")
+        _hex_stop(g, 1, "#8c78a6" if k == 4 else "#6f5e88")
+        cr.set_source(g)
+        cr.fill_preserve()
+        cr.set_line_width(max(0.4, 0.012 * r))
+        _hex(cr, "#5b4c70")
+        cr.stroke()
+    # The bus and its solar array below the shield
+    cr.rectangle(-0.12 * r, 0.62 * r, 0.24 * r, 0.16 * r)
+    _hex(cr, "#3a3d44")
+    cr.fill()
+    cr.rectangle(0.12 * r, 0.66 * r, 0.32 * r, 0.08 * r)
+    _hex(cr, "#24305a")
+    cr.fill()
+    # The tower up to the mirror, then the mirror's 18 hexagons round an empty centre
+    cr.set_line_width(max(0.6, 0.03 * r))
+    _hex(cr, "#2c2f36")
+    cr.move_to(0, 0.1 * r)
+    cr.line_to(0, -0.35 * r)
+    cr.stroke()
+    s, cy = 0.1 * r, -0.5 * r
+    cells = [(q, w) for q in range(-2, 3) for w in range(-2, 3) if max(abs(q), abs(w), abs(q + w)) in (1, 2)]
+    for q, w in cells:
+        hx, hy = s * math.sqrt(3) * (q + w / 2), cy + s * 1.5 * w * 0.82
+        cr.new_path()
+        for k in range(6):
+            ang = math.pi / 6 + k * math.pi / 3
+            (cr.line_to if k else cr.move_to)(hx + 0.95 * s * math.cos(ang), hy + 0.95 * s * 0.82 * math.sin(ang))
+        cr.close_path()
+        g = cairo.LinearGradient(hx - s, hy - s, hx + s, hy + s)
+        _hex_stop(g, 0, "#fbe58c")
+        _hex_stop(g, 1, "#b8862a")
+        cr.set_source(g)
+        cr.fill()
+    # Secondary mirror on its three struts
+    tip = (0, -0.98 * r)
+    cr.set_line_width(max(0.4, 0.012 * r))
+    _hex(cr, "#3b3e45")
+    for bx, by in ((-0.36 * r, cy + 0.1 * r), (0.36 * r, cy + 0.1 * r), (0, cy + 0.33 * r)):
+        cr.move_to(bx, by)
+        cr.line_to(*tip)
+    cr.stroke()
+    _circle(cr, tip[0], tip[1], 0.04 * r)
+    _hex(cr, "#d9b04a")
+    cr.fill()
+
+
+def _voyager(cr, r):
+    """Voyager (1 and 2 are twins): the 3.7 m high-gain dish over the ten-sided bus with the
+    Golden Record on its side, the RTG boom, the science boom with its scan platform, the long
+    magnetometer boom and the two plasma-wave antennas."""
+    cr.set_line_cap(cairo.LINE_CAP_ROUND)
+    bus = (0, 0.28 * r)
+    cr.set_line_width(max(0.3, 0.008 * r))         # plasma-wave antennas
+    _hex(cr, "#c9ccd2")
+    for ex in (-0.32, 0.36):
+        cr.move_to(*bus)
+        cr.line_to(ex * r, 0.98 * r)
+    cr.stroke()
+    cr.set_line_width(max(0.4, 0.012 * r))         # magnetometer boom, with its sensors
+    _hex(cr, "#d6d9de")
+    cr.move_to(-0.15 * r, 0.2 * r)
+    cr.line_to(-0.98 * r, -0.72 * r)
+    cr.stroke()
+    for f in (0.55, 1.0):
+        _circle(cr, -0.15 * r + (-0.83 * r) * f, 0.2 * r + (-0.92 * r) * f, 0.025 * r)
+        _hex(cr, "#9aa1ab")
+        cr.fill()
+    cr.set_line_width(max(0.5, 0.025 * r))         # RTG boom with its three generators
+    _hex(cr, "#8a9099")
+    cr.move_to(*bus)
+    cr.line_to(-0.78 * r, 0.62 * r)
+    cr.stroke()
+    for f in (0.55, 0.75, 0.95):
+        cr.save()
+        cr.translate(-0.78 * r * f, 0.28 * r + 0.34 * r * f)
+        cr.rotate(math.atan2(0.34, -0.78))
+        cr.rectangle(-0.07 * r, -0.055 * r, 0.14 * r, 0.11 * r)
+        _hex(cr, "#3a3c42")
+        cr.fill()
+        cr.set_line_width(max(0.3, 0.01 * r))
+        _hex(cr, "#8a8f98")
+        for fx in (-0.04, 0, 0.04):
+            cr.move_to(fx * r, -0.075 * r)
+            cr.line_to(fx * r, 0.075 * r)
+        cr.stroke()
+        cr.restore()
+    cr.set_line_width(max(0.5, 0.025 * r))         # science boom and scan platform
+    _hex(cr, "#8a9099")
+    cr.move_to(*bus)
+    cr.line_to(0.66 * r, 0.56 * r)
+    cr.stroke()
+    cr.rectangle(0.58 * r, 0.47 * r, 0.2 * r, 0.14 * r)
+    _hex(cr, "#4a4d55")
+    cr.fill()
+    _cylinder(cr, 0.66 * r, 0.47 * r, 0.66 * r, 0.34 * r, 0.07 * r, "#d6d9de")
+    _cylinder(cr, 0.74 * r, 0.47 * r, 0.74 * r, 0.38 * r, 0.05 * r, "#d6d9de")
+    # The bus, a decagon, with the Golden Record
+    cr.new_path()
+    for k in range(10):
+        ang = k * TAU / 10
+        (cr.line_to if k else cr.move_to)(bus[0] + 0.24 * r * math.cos(ang), bus[1] + 0.16 * r * math.sin(ang))
+    cr.close_path()
+    _hex(cr, "#2f3238")
+    cr.fill()
+    _circle(cr, 0.1 * r, 0.31 * r, 0.065 * r)
+    _hex(cr, "#e2b84a")
+    cr.fill()
+    # The dish, facing a little towards us, with its feed and subreflector struts
+    cx, cy = 0, -0.2 * r
+    g = cairo.RadialGradient(cx - 0.15 * r, cy - 0.1 * r, 0.05 * r, cx, cy, 0.55 * r)
+    _hex_stop(g, 0, "#ffffff")
+    _hex_stop(g, 1, "#b9bdc5")
+    cr.new_path()
+    _ellipse(cr, cx, cy, 0.55 * r, 0.42 * r)
+    cr.set_source(g)
+    cr.fill_preserve()
+    cr.set_line_width(max(0.5, 0.02 * r))
+    _hex(cr, "#8d929b")
+    cr.stroke()
+    cr.set_line_width(max(0.3, 0.01 * r))
+    for ang in (-2.4, -0.7, 1.57):
+        cr.move_to(cx + 0.5 * r * math.cos(ang), cy + 0.38 * r * math.sin(ang))
+        cr.line_to(cx, cy - 0.05 * r)
+    cr.stroke()
+    _circle(cr, cx, cy - 0.05 * r, 0.05 * r)
+    _hex(cr, "#d6d9de")
+    cr.fill()
+
+
+def _new_horizons(cr, r):
+    """New Horizons: the triangular, gold-foil body with its 2.1 m dish on top and the single
+    black RTG standing out to one side, plus the LORRI telescope."""
+    # RTG
+    _cylinder(cr, 0.3 * r, 0.25 * r, 0.95 * r, 0.55 * r, 0.16 * r, "#3a3b40", "#141518", 0.2)
+    cr.save()
+    cr.translate(0.3 * r, 0.25 * r)
+    cr.rotate(math.atan2(0.3, 0.65))
+    cr.set_line_width(max(0.4, 0.012 * r))
+    _hex(cr, "#5a5c63")
+    for k in range(1, 7):
+        cr.move_to(k * 0.1 * r, -0.12 * r)
+        cr.line_to(k * 0.1 * r, 0.12 * r)
+    cr.stroke()
+    cr.restore()
+    # The body: a flattened triangle in crinkled gold foil
+    cr.move_to(-0.5 * r, -0.05 * r)
+    cr.line_to(0.5 * r, -0.05 * r)
+    cr.line_to(0.12 * r, 0.62 * r)
+    cr.line_to(-0.12 * r, 0.62 * r)
+    cr.close_path()
+    g = cairo.LinearGradient(-0.5 * r, -0.05 * r, 0.3 * r, 0.6 * r)
+    _hex_stop(g, 0, "#f6d77a")
+    _hex_stop(g, 0.5, "#c99a35")
+    _hex_stop(g, 1, "#8a6420")
+    cr.set_source(g)
+    cr.fill()
+    cr.set_line_width(max(0.3, 0.008 * r))
+    _hex(cr, "#fff1b8", 0.5)
+    for k in range(5):
+        cr.move_to((-0.4 + 0.17 * k) * r, 0.0)
+        cr.line_to((-0.3 + 0.12 * k) * r, 0.3 * r)
+    cr.stroke()
+    # LORRI on the side
+    _cylinder(cr, -0.42 * r, 0.12 * r, -0.62 * r, 0.12 * r, 0.1 * r, "#d6d9de")
+    # The dish on top, seen almost edge on
+    g = cairo.LinearGradient(0, -0.5 * r, 0, -0.05 * r)
+    _hex_stop(g, 0, "#ffffff")
+    _hex_stop(g, 1, "#b9bdc5")
+    cr.new_path()
+    _ellipse(cr, 0, -0.22 * r, 0.52 * r, 0.2 * r)
+    cr.set_source(g)
+    cr.fill_preserve()
+    cr.set_line_width(max(0.5, 0.02 * r))
+    _hex(cr, "#8d929b")
+    cr.stroke()
+    _circle(cr, 0, -0.38 * r, 0.04 * r)
+    _hex(cr, "#d6d9de")
+    cr.fill()
+
+
+_PROBES = {"jwst": _jwst, "voyager1": _voyager, "voyager2": _voyager, "new_horizons": _new_horizons}
+
+
+def draw_probe(cr, name, x, y, r, appear, spin, night=False):
+    """Probe ``name`` centred at (x, y), within ``r``; it fades in with ``appear`` and slowly
+    rocks with ``spin``."""
+    m._NIGHT = night
+    try:
+        cr.push_group()
+        cr.save()
+        cr.translate(x, y)
+        cr.rotate(0.25 * math.sin(spin))
+        cr.scale(0.7 + 0.3 * appear, 0.7 + 0.3 * appear)
+        _PROBES[name](cr, r)
+        cr.restore()
+        cr.pop_group_to_source()
+        cr.paint_with_alpha(appear)
+    finally:
+        m._NIGHT = False
+
+
 _PLANETS = {"mercury": _mercury, "venus": _venus, "jupiter": _jupiter, "saturn": _saturn,
             "uranus": _uranus, "neptune": _neptune, "pluto": _pluto}
 _GLOWS = {"venus": ((255, 235, 180), 0.35), "jupiter": ((240, 215, 180), 0.18),
@@ -299,6 +518,9 @@ def draw_planet(cr, name: str, x: float, y: float, radius: float, appear: float,
         return
     if name == "mars":
         m.draw_mars(cr, x, y, radius, appear, spin, night)
+        return
+    if name in _PROBES:
+        draw_probe(cr, name, x, y, radius, appear, spin, night)
         return
     m._NIGHT = night
     try:

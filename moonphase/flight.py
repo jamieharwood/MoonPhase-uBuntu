@@ -39,9 +39,10 @@ ANGLE_STEP_MS = 10        # tilt track resolution
 MAX_TURN_RATE = 5.0       # rad/s the nose may turn: about 10° a frame at 30 fps
 
 # The mix of outings
-OUTING_SHARES = (("tour", 0.18), ("tower", 0.24), ("mars", 0.16),
+OUTING_SHARES = (("tour", 0.14), ("tower", 0.2), ("mars", 0.12),
                  ("mercury", 0.06), ("venus", 0.06), ("jupiter", 0.06), ("saturn", 0.06),
-                 ("uranus", 0.06), ("neptune", 0.06), ("pluto", 0.06))
+                 ("uranus", 0.06), ("neptune", 0.06), ("pluto", 0.06),
+                 ("jwst", 0.03), ("voyager1", 0.03), ("voyager2", 0.03), ("new_horizons", 0.03))
 
 # Mars trips
 MARS_ORBITS = (1.0, 1.5)  # laps round Mars before landing: the orbit ends out at a side
@@ -442,7 +443,10 @@ class TowerTrip(_Trip):
 PLANETS = {
     "mercury": (0.6, 1.75), "venus": (0.85, 1.75), "mars": (1.0, MARS_RX), "jupiter": (1.35, 1.6),
     "saturn": (0.95, 2.6), "uranus": (0.9, 2.0), "neptune": (0.9, 1.75), "pluto": (0.5, 1.75),
+    # Deep-space probes, visited the same way
+    "jwst": (0.85, 1.75), "voyager1": (0.8, 1.75), "voyager2": (0.8, 1.75), "new_horizons": (0.7, 1.75),
 }
+PROBES = ("jwst", "voyager1", "voyager2", "new_horizons")
 
 
 def planet_radius(name, width, height, ship_h):

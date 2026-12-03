@@ -18,8 +18,10 @@
   <releases>
     <release version="1.7.0" date="2026-12-03">
       <description>
-        <p>The whole Solar System, and spacecraft overhead.</p>
+        <p>The whole Solar System, spacecraft overhead, and a sky calendar.</p>
         <ul>
+          <li>A new Sky Calendar card lists the next meteor shower peaks, with how bright the Moon will be, and the solar and lunar eclipses to 2030</li>
+          <li>The rocket also visits James Webb, Voyager 1 and 2 and New Horizons</li>
           <li>The rocket now also flies out to orbit Mercury, Venus, Jupiter, Saturn, Uranus, Neptune and Pluto, each drawn with its own markings: Jupiter's Great Red Spot, Saturn's rings, Pluto's heart and more</li>
           <li>Now and then the ISS, the Tiangong space station, the Hubble Space Telescope or a train of Starlink or Amazon Kuiper satellites drifts across the window, each drawn with its real layout</li>
         </ul>

@@ -14,7 +14,7 @@ gi.require_version("Gtk", "4.0")
 gi.require_version("Adw", "1")
 from gi.repository import Adw, Gio, GLib, Gtk  # noqa: E402
 
-from . import astro, awtrix, fetchers, history, themes, widgets  # noqa: E402
+from . import astro, awtrix, fetchers, history, skyevents, themes, widgets  # noqa: E402
 from .config import DATA_DIR, Settings  # noqa: E402
 from .widgets import HistoryChart, MoonView, PhaseIcon  # noqa: E402
 
@@ -132,6 +132,15 @@ class Card(Gtk.Box):
         labels = self._rows[key]
         for lab, v in zip(labels[1:], values):
             lab.set_label(v)
+
+    def note(self, key: str, text: str) -> Gtk.Label:
+        """A small, dimmed line under the previous row, across both columns."""
+        lab = Gtk.Label(label=text, xalign=0, wrap=True, css_classes=["mp-note"])
+        lab.set_margin_bottom(4)
+        self.grid.attach(lab, 0, self._n, 2, 1)
+        self._n += 1
+        self._rows[key] = (lab,)
+        return lab
 
     def clear_rows(self):
         child = self.grid.get_first_child()
@@ -323,6 +332,11 @@ class MainWindow(Adw.ApplicationWindow):
         self.events_card = Card("📅 Upcoming Events")
         self.events_card.use_grid()
 
+        # Sky calendar: meteor shower peaks and eclipses (rows rebuilt on render)
+        self.sky_card = Card("🌠 Sky Calendar")
+        self.sky_card.grid.set_row_spacing(2)
+        self.sky_card.use_grid()
+
         # History
         self.hist_card = Card("📊 Historical Data")
         controls = Gtk.Box(spacing=8)
@@ -345,7 +359,7 @@ class MainWindow(Adw.ApplicationWindow):
         self.hist_card.append(self.hist_status)
 
         for c in (self.moon_card, self.sol_card, self.earth_card,
-                  self.near_card, self.deep_card, self.events_card):
+                  self.near_card, self.deep_card, self.events_card, self.sky_card):
             c.set_size_request(340, -1)
             flow.append(c)
 
@@ -503,6 +517,17 @@ class MainWindow(Adw.ApplicationWindow):
                         key=lambda x: x[1])
         for name, days in events:
             ev.row(name, name, "today" if days == 0 else f"{days} day{'s' if days != 1 else ''}")
+
+        # Sky calendar, soonest first. In night mode the colour emoji are left out.
+        sky = self.sky_card
+        sky.clear_rows()
+        today = s.timestamp.astimezone().date()
+        night = self.settings.night_mode
+        for i, e in enumerate(skyevents.upcoming(today, 8)):
+            name = e.name if night else f"{e.icon} {e.name}"
+            when = f"{e.date.day} {e.date:%b %Y} · {skyevents.days_text(e.days_from(today))}"
+            sky.row(f"e{i}", name, when)
+            sky.note(f"n{i}", e.detail)
 
         self.status_lbl.set_label("Updated " + s.timestamp.astimezone().strftime("%H:%M"))
 
@@ -686,10 +711,11 @@ class MainWindow(Adw.ApplicationWindow):
         for icon in self.phase_icons:
             icon.queue_draw()
         for card in (self.moon_card, self.sol_card, self.earth_card, self.near_card,
-                     self.deep_card, self.events_card, self.hist_card):
+                     self.deep_card, self.events_card, self.sky_card, self.hist_card):
             card.icon.set_visible(not night)
         self.chart.queue_draw()
         self.moon_view.queue_draw()
+        self._render()                  # the sky calendar's emoji come and go with night mode
 
     def _sync_moon_palette(self, *_):
         """With 'Follow System', the animated moon follows the desktop's light/dark style."""
