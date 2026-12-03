@@ -16,6 +16,15 @@
   <url type="homepage">https://github.com/jamieharwood/MoonPhase-uBuntu</url>
   <content_rating type="oars-1.1"/>
   <releases>
+    <release version="1.7.0" date="2026-12-03">
+      <description>
+        <p>The whole Solar System, and spacecraft overhead.</p>
+        <ul>
+          <li>The rocket now also flies out to orbit Mercury, Venus, Jupiter, Saturn, Uranus, Neptune and Pluto, each drawn with its own markings: Jupiter's Great Red Spot, Saturn's rings, Pluto's heart and more</li>
+          <li>Now and then the ISS, the Tiangong space station, the Hubble Space Telescope or a train of Starlink or Amazon Kuiper satellites drifts across the window, each drawn with its real layout</li>
+        </ul>
+      </description>
+    </release>
     <release version="1.6.1" date="2026-12-02">
       <description>
         <p>Colour themes and night mode now fully apply in the snap: all text, values and backgrounds follow the theme, and night mode is red throughout.</p>

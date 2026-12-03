@@ -22,6 +22,8 @@ from __future__ import annotations
 
 import math
 import random
+
+TAU = 2 * math.pi
 from dataclasses import dataclass
 
 # The rocket's tilt and plume at the start and end of the landing loop (moonart.landing_pose
@@ -37,7 +39,9 @@ ANGLE_STEP_MS = 10        # tilt track resolution
 MAX_TURN_RATE = 5.0       # rad/s the nose may turn: about 10° a frame at 30 fps
 
 # The mix of outings
-OUTING_SHARES = (("tour", 0.35), ("tower", 0.35), ("mars", 0.30))
+OUTING_SHARES = (("tour", 0.18), ("tower", 0.24), ("mars", 0.16),
+                 ("mercury", 0.06), ("venus", 0.06), ("jupiter", 0.06), ("saturn", 0.06),
+                 ("uranus", 0.06), ("neptune", 0.06), ("pluto", 0.06))
 
 # Mars trips
 MARS_ORBITS = (1.0, 1.5)  # laps round Mars before landing: the orbit ends out at a side
@@ -84,14 +88,19 @@ class Pose:
 
 
 @dataclass(frozen=True)
-class MarsState:
-    """Mars during a trip: centre and radius in window coordinates, ``appear`` 0 (not there)
-    to 1 (fully there), and ``spin`` its rotation (radians) so its markings turn slowly."""
+class PlanetState:
+    """A planet during a trip: centre and radius in window coordinates, ``appear`` 0 (not
+    there) to 1 (fully there), ``spin`` its rotation (radians) so its markings turn slowly,
+    and which planet it is."""
     x: float
     y: float
     radius: float
     appear: float
     spin: float
+    name: str = "mars"
+
+
+MarsState = PlanetState
 
 
 @dataclass(frozen=True)
@@ -277,8 +286,11 @@ class _Trip:
     def tower(self, elapsed_ms) -> TowerState | None:
         return None
 
-    def mars(self, elapsed_ms) -> MarsState | None:
+    def planet(self, elapsed_ms) -> PlanetState | None:
         return None
+
+    def mars(self, elapsed_ms) -> PlanetState | None:
+        return self.planet(elapsed_ms)
 
     def behind(self, elapsed_ms) -> bool:
         """Whether the rocket is on the far side of something and drawn behind it."""
@@ -425,15 +437,36 @@ class TowerTrip(_Trip):
         return TowerState(rise, arms, arm_y)
 
 
-def mars_spot(start, width, height, ship_h, rng: random.Random):
-    """A centre and radius for Mars: a random spot whose whole orbit, and the approach to
-    its landing site, fit in the window, as far from ``start`` (the moon) as can be found."""
-    radius = max(1.6 * ship_h, min(2.4 * ship_h, 0.09 * min(width, height)))
+#: Planet flybys: size relative to Mars, and the orbit's long half-axis in planet radii (wide
+#: enough to clear rings). Only Mars is landed on.
+PLANETS = {
+    "mercury": (0.6, 1.75), "venus": (0.85, 1.75), "mars": (1.0, MARS_RX), "jupiter": (1.35, 1.6),
+    "saturn": (0.95, 2.6), "uranus": (0.9, 2.0), "neptune": (0.9, 1.75), "pluto": (0.5, 1.75),
+}
+
+
+def planet_radius(name, width, height, ship_h):
+    base = max(1.6 * ship_h, min(2.4 * ship_h, 0.09 * min(width, height)))
+    return base * PLANETS[name][0]
+
+
+def _orbit_axes(name, radius, ship_h):
+    """The orbit's half-axes: at least far enough out that the rocket clears the planet."""
+    rx = max(PLANETS[name][1] * radius, radius + 1.3 * ship_h)
+    return rx, rx * MARS_RY / MARS_RX
+
+
+def planet_spot(start, width, height, ship_h, rng: random.Random, name="mars"):
+    """A centre and radius for a planet: a random spot whose whole orbit (and, for Mars, the
+    approach to its landing site) fits in the window, as far from ``start`` (the moon) as can
+    be found."""
+    radius = planet_radius(name, width, height, ship_h)
+    rx, ry = _orbit_axes(name, radius, ship_h)
     # The tilted orbit's reach, plus room for the rocket itself.
-    reach_x = MARS_RX * radius + 1.2 * ship_h
-    reach_y = abs(math.sin(MARS_TILT)) * MARS_RX * radius + MARS_RY * radius + 1.2 * ship_h
-    # Above it there must also be room for the hover over the landing site.
-    above = radius + (ROCKET_BASE + MARS_HOVER_SHIPS + 1.2) * ship_h
+    reach_x = rx + 1.2 * ship_h
+    reach_y = abs(math.sin(MARS_TILT)) * rx + ry + 1.2 * ship_h
+    # Above Mars there must also be room for the hover over the landing site.
+    above = radius + (ROCKET_BASE + MARS_HOVER_SHIPS + 1.2) * ship_h if name == "mars" else reach_y
     lo_x, hi_x = reach_x, max(reach_x, width - reach_x)
     lo_y, hi_y = max(reach_y, above), max(reach_y, above, height - reach_y)
     want = 0.35 * math.hypot(width, height)
@@ -447,51 +480,54 @@ def mars_spot(start, width, height, ship_h, rng: random.Random):
     return best, radius
 
 
-class MarsTrip(_Trip):
-    """Out to Mars, an orbit round it, a landing, a take-off and home again.
+def mars_spot(start, width, height, ship_h, rng: random.Random):
+    return planet_spot(start, width, height, ship_h, rng, "mars")
 
-    The flight out and the orbit are one smooth path, so the rocket never stops to change
-    course. The orbit ends out at one side of Mars, clear of the planet, and the path curves
-    up to a hover above a landing site near the top, on that side. The rocket stands on the
-    site tilted to point straight out from the surface."""
 
-    BEND_FROM = 0.85
+class PlanetTrip(_Trip):
+    """Out to a planet, an orbit round it (passing behind it on the far side) and home.
 
-    def __init__(self, start, width, height, ship_h, rng: random.Random | None = None,
+    The flight out, the orbit and the flight home are one smooth path, slowing to
+    ORBIT_SPEED round the planet, so the rocket never stops to change course. The planet
+    fades in as the rocket sets off and away once it has left orbit."""
+
+    def __init__(self, name, start, width, height, ship_h, rng: random.Random | None = None,
                  spot: tuple[tuple[float, float], float] | None = None):
         rng = rng or random.Random()
-        (mx, my), r = spot or mars_spot(start, width, height, ship_h, rng)
-        h = ship_h
-        self.centre, self.radius, self.ship_h = (mx, my), r, h
+        self.name = name
+        (mx, my), r = spot or planet_spot(start, width, height, ship_h, rng, name)
+        self.centre, self.radius, self.ship_h = (mx, my), r, ship_h
+        self._rx, self._ry = _orbit_axes(name, r, ship_h)
         self._dir = rng.choice((-1, 1))
-        rx, ry = MARS_RX * r, MARS_RY * r
+        self._spin0 = rng.uniform(0, TAU)
         # Join the orbit on the side facing home, so the leg in is short and curves on, then
         # go round until the orbit is out at a side (where it is clear of the disc).
-        theta0 = math.atan2((start[1] - my) / ry, (start[0] - mx) / rx)
+        theta0 = math.atan2((start[1] - my) / self._ry, (start[0] - mx) / self._rx)
         lo, hi = (round(laps * MARS_ORBIT_POINTS) for laps in MARS_ORBITS)
-        steps = min(range(lo, hi + 1), key=lambda k: abs(math.sin(theta0 + self._dir * 2 * math.pi * k / MARS_ORBIT_POINTS)))
-        self._orbit = [self._on_orbit(theta0 + self._dir * 2 * math.pi * k / MARS_ORBIT_POINTS)
+        steps = min(range(lo, hi + 1), key=lambda k: abs(math.sin(theta0 + self._dir * TAU * k / MARS_ORBIT_POINTS)))
+        self._orbit = [self._on_orbit(theta0 + self._dir * TAU * k / MARS_ORBIT_POINTS)
                        for k in range(steps + 1)]
-        # The landing site, on the side the orbit ends on.
-        side = 1 if self._orbit[-1][0] >= mx else -1
-        self.tilt = side * MARS_SITE
-        ux, uy = math.sin(self.tilt), -math.cos(self.tilt)       # straight out from the surface
-        stand = r + ROCKET_BASE * h                              # origin to centre when standing
-        self.landing = (mx + ux * stand, my + uy * stand)
-        hover = (mx + ux * (stand + MARS_HOVER_SHIPS * h), my + uy * (stand + MARS_HOVER_SHIPS * h))
-        clear = (mx + ux * (stand + 2.4 * h), my + uy * (stand + 2.4 * h))
+        self._via_out = ((start[0] + self._orbit[0][0]) / 2 + rng.uniform(-0.1, 0.1) * width,
+                         (start[1] + self._orbit[0][1]) / 2 + rng.uniform(-0.1, 0.1) * height)
+        self._build(start, width, height, rng)
 
-        via_out = ((start[0] + self._orbit[0][0]) / 2 + rng.uniform(-0.1, 0.1) * width,
-                   (start[1] + self._orbit[0][1]) / 2 + rng.uniform(-0.1, 0.1) * height)
-        via_back = ((start[0] + clear[0]) / 2 + rng.uniform(-0.1, 0.1) * width,
-                    (start[1] + clear[1]) / 2 + rng.uniform(-0.1, 0.1) * height)
+    def _build(self, start, width, height, rng):
+        end = self._orbit[-1]
+        via_back = ((start[0] + end[0]) / 2 + rng.uniform(-0.1, 0.1) * width,
+                    (start[1] + end[1]) / 2 + rng.uniform(-0.1, 0.1) * height)
+        path = _Spline([start, self._via_out] + self._orbit + [via_back, start])
+        self.length = path.length
+        s_in, s_out = path.arc_at(2), path.arc_at(2 + len(self._orbit) - 1)
+        times, total = self._timetable(path.length, s_in, s_out)
+        super().__init__(start, [_leg(path, total, LOOP_ANGLE, LOOP_ANGLE, self._s_at(times))])
+        self._orbit_from = self._time_at(times, s_in)
+        self._orbit_to = self._time_at(times, s_out)
+        self._gone_from = self._orbit_to + 1200
+        # Only the flight home may bend towards a moved moon, never the orbit.
+        self.BEND_FROM = max(0.85, min(0.97, (self._orbit_to + 1500) / total))
 
-        out = _Spline([start, via_out] + self._orbit + [hover])
-        self.length = out.length
-        s_in = out.arc_at(2)                          # start, via_out, then the orbit
-        s_out = out.arc_at(2 + len(self._orbit) - 1)
-        times, out_ms = self._timetable(out.length, s_in, s_out)
-
+    @staticmethod
+    def _s_at(times):
         def s_at(e):
             """Distance along the path at time ``e`` (from the speed profile's timetable)."""
             lo, hi = 0, len(times) - 1
@@ -503,36 +539,12 @@ class MarsTrip(_Trip):
                     hi = mid
             (t0, a), (t1, b) = times[lo], times[hi]
             return a if t1 <= t0 else a + (b - a) * (e - t0) / (t1 - t0)
-
-        back = _Spline([clear, via_back, start])
-        back_ms = max(3500, min(9000, back.length / SPEED * 1000))
-        tilt = self.tilt
-        held = lambda e: tilt  # noqa: E731
-
-        def descend(e):
-            k = _smoothstep(e / MARS_DESCENT_MS)
-            return hover[0] + (self.landing[0] - hover[0]) * k, hover[1] + (self.landing[1] - hover[1]) * k
-
-        def launch(e):
-            k = _smoothstep((e - IGNITION_MS) / (MARS_LAUNCH_MS - IGNITION_MS))
-            return self.landing[0] + (clear[0] - self.landing[0]) * k, self.landing[1] + (clear[1] - self.landing[1]) * k
-
-        super().__init__(start, [
-            _leg(out, out_ms, LOOP_ANGLE, tilt, s_at),
-            _Segment(MARS_DESCENT_MS, descend, held, lambda e, _t: 1.0 - 0.25 * _smoothstep(e / MARS_DESCENT_MS)),
-            _Segment(MARS_STAY_MS, lambda e: self.landing, held, lambda e, _t: 0.0),
-            _Segment(MARS_LAUNCH_MS, launch, held, lambda e, _t: _smoothstep(e / IGNITION_MS)),
-            _leg(back, back_ms, tilt, LOOP_ANGLE),
-        ])
-        self._orbit_from = self._time_at(times, s_in)
-        self._orbit_to = self._time_at(times, s_out)
-        st = self._starts
-        self._descend_at, self._land_at, self._launch_at, self._depart_at = st[1], st[2], st[3], st[4]
+        return s_at
 
     @staticmethod
     def _timetable(length, s_in, s_out, step=4.0):
         """(time, distance) pairs for a speed profile: cruising on the legs, ORBIT_SPEED
-        round Mars with a smooth change either side, and a gentle start and finish."""
+        round the planet with a smooth change either side, and a gentle start and finish."""
         blend, ramp = 140.0, 160.0
         out, t, s = [(0.0, 0.0)], 0.0, 0.0
         while s < length:
@@ -551,20 +563,19 @@ class MarsTrip(_Trip):
         return min(times, key=lambda ts: abs(ts[1] - s_target))[0]
 
     def _on_orbit(self, theta):
-        rx, ry = MARS_RX * self.radius, MARS_RY * self.radius
-        x, y = rx * math.cos(theta), ry * math.sin(theta)
+        x, y = self._rx * math.cos(theta), self._ry * math.sin(theta)
         c, s = math.cos(MARS_TILT), math.sin(MARS_TILT)
         return self.centre[0] + x * c - y * s, self.centre[1] + x * s + y * c
 
-    def mars(self, elapsed_ms) -> MarsState:
+    def planet(self, elapsed_ms) -> PlanetState:
         e = elapsed_ms
-        gone_from = self._depart_at + 1200
-        appear = min(_smoothstep(e / MARS_FADE_MS), 1 - _smoothstep((e - gone_from) / MARS_FADE_MS))
-        return MarsState(self.centre[0], self.centre[1], self.radius, max(0.0, appear), e / 9000)
+        appear = min(_smoothstep(e / MARS_FADE_MS), 1 - _smoothstep((e - self._gone_from) / MARS_FADE_MS))
+        return PlanetState(self.centre[0], self.centre[1], self.radius, max(0.0, appear),
+                           self._spin0 + e / 9000, self.name)
 
     def behind(self, elapsed_ms) -> bool:
         """On the far half of the orbit (the upper half of the tilted ellipse, seen from
-        slightly above), the rocket passes behind Mars."""
+        slightly above), the rocket passes behind the planet."""
         if not (self._orbit_from - 300 <= elapsed_ms <= self._orbit_to + 300):
             return False
         p = self.pose(elapsed_ms)
@@ -573,12 +584,142 @@ class MarsTrip(_Trip):
         return dx * s + dy * c < 0
 
 
+class MarsTrip(PlanetTrip):
+    """Out to Mars, an orbit round it, a landing, a take-off and home again.
+
+    The orbit ends out at one side of Mars, clear of the planet, and the path curves up to a
+    hover above a landing site near the top, on that side. The rocket stands on the site
+    tilted to point straight out from the surface."""
+
+    BEND_FROM = 0.85
+
+    def __init__(self, start, width, height, ship_h, rng: random.Random | None = None,
+                 spot: tuple[tuple[float, float], float] | None = None):
+        super().__init__("mars", start, width, height, ship_h, rng, spot)
+
+    def _build(self, start, width, height, rng):
+        (mx, my), r, h = self.centre, self.radius, self.ship_h
+        self._spin0 = 0.0
+        # The landing site, on the side the orbit ends on.
+        side = 1 if self._orbit[-1][0] >= mx else -1
+        self.tilt = side * MARS_SITE
+        ux, uy = math.sin(self.tilt), -math.cos(self.tilt)       # straight out from the surface
+        stand = r + ROCKET_BASE * h                              # origin to centre when standing
+        self.landing = (mx + ux * stand, my + uy * stand)
+        hover = (mx + ux * (stand + MARS_HOVER_SHIPS * h), my + uy * (stand + MARS_HOVER_SHIPS * h))
+        clear = (mx + ux * (stand + 2.4 * h), my + uy * (stand + 2.4 * h))
+        via_back = ((start[0] + clear[0]) / 2 + rng.uniform(-0.1, 0.1) * width,
+                    (start[1] + clear[1]) / 2 + rng.uniform(-0.1, 0.1) * height)
+
+        out = _Spline([start, self._via_out] + self._orbit + [hover])
+        self.length = out.length
+        s_in = out.arc_at(2)                          # start, via_out, then the orbit
+        s_out = out.arc_at(2 + len(self._orbit) - 1)
+        times, out_ms = self._timetable(out.length, s_in, s_out)
+
+        back = _Spline([clear, via_back, start])
+        back_ms = max(3500, min(9000, back.length / SPEED * 1000))
+        tilt = self.tilt
+        held = lambda e: tilt  # noqa: E731
+
+        def descend(e):
+            k = _smoothstep(e / MARS_DESCENT_MS)
+            return hover[0] + (self.landing[0] - hover[0]) * k, hover[1] + (self.landing[1] - hover[1]) * k
+
+        def launch(e):
+            k = _smoothstep((e - IGNITION_MS) / (MARS_LAUNCH_MS - IGNITION_MS))
+            return self.landing[0] + (clear[0] - self.landing[0]) * k, self.landing[1] + (clear[1] - self.landing[1]) * k
+
+        _Trip.__init__(self, start, [
+            _leg(out, out_ms, LOOP_ANGLE, tilt, self._s_at(times)),
+            _Segment(MARS_DESCENT_MS, descend, held, lambda e, _t: 1.0 - 0.25 * _smoothstep(e / MARS_DESCENT_MS)),
+            _Segment(MARS_STAY_MS, lambda e: self.landing, held, lambda e, _t: 0.0),
+            _Segment(MARS_LAUNCH_MS, launch, held, lambda e, _t: _smoothstep(e / IGNITION_MS)),
+            _leg(back, back_ms, tilt, LOOP_ANGLE),
+        ])
+        self._orbit_from = self._time_at(times, s_in)
+        self._orbit_to = self._time_at(times, s_out)
+        st = self._starts
+        self._descend_at, self._land_at, self._launch_at, self._depart_at = st[1], st[2], st[3], st[4]
+        self._gone_from = self._depart_at + 1200
+
+
+# ── Near-Earth spacecraft passes ─────────────────────────────────────────────
+# Now and then, whatever the rocket is doing, a spacecraft from low Earth orbit drifts across
+# the window along a gentle arc: the ISS, Tiangong, Hubble, or a "train" of Starlink or
+# Amazon Kuiper satellites strung out one behind another, as they are just after launch.
+
+PASS_SHARES = (("iss", 0.3), ("tiangong", 0.2), ("hubble", 0.2), ("starlink", 0.15), ("kuiper", 0.15))
+#: Each craft's drawn size in ship heights, and its speed across the window in px/s
+CRAFT_SIZE = {"iss": 1.15, "tiangong": 1.0, "hubble": 0.75, "starlink": 1.1, "kuiper": 1.1}
+CRAFT_SPEED = {"iss": 70.0, "tiangong": 75.0, "hubble": 80.0, "starlink": 90.0, "kuiper": 85.0}
+TRAINS = {"starlink": (12, 20), "kuiper": (6, 12)}   # how many in a train, after launch
+TRAIN_GAP = 0.6           # the gap between them, in ship heights
+
+
+@dataclass(frozen=True)
+class CraftPose:
+    x: float
+    y: float
+    angle: float          # radians, 0 = the drawing's up (its direction of travel), clockwise
+    glint: float          # 0–1, a flash of sunlight off the craft
+
+
+class CraftPass:
+    """One spacecraft (or a Starlink train) crossing the window from one side to the other."""
+
+    def __init__(self, name, width, height, ship_h, rng: random.Random | None = None):
+        rng = rng or random.Random()
+        self.name = name
+        self.size = CRAFT_SIZE[name] * ship_h
+        reach = 1.5 * self.size
+        side = rng.choice((-1, 1))
+        y0 = rng.uniform(0.1, 0.9) * height
+        y1 = max(0.1 * height, min(0.9 * height, y0 + rng.uniform(-0.4, 0.4) * height))
+        x0, x1 = (-reach, width + reach) if side > 0 else (width + reach, -reach)
+        self._p0, self._p2 = (x0, y0), (x1, y1)
+        self._p1 = ((x0 + x1) / 2, (y0 + y1) / 2 + rng.uniform(-0.15, 0.15) * height)
+        length = math.dist(self._p0, self._p1) + math.dist(self._p1, self._p2)
+        self._cross_ms = length / CRAFT_SPEED[name] * 1000
+        self.count = rng.randint(*TRAINS[name]) if name in TRAINS else 1
+        self._gap_ms = TRAIN_GAP * ship_h / CRAFT_SPEED[name] * 1000
+        self.duration_ms = self._cross_ms + (self.count - 1) * self._gap_ms
+        self._attitude = rng.uniform(-0.5, 0.5) if name == "hubble" else 0.0
+        self._glint_at = rng.uniform(0.3, 0.7)     # where along the path the sun catches it
+
+    def done(self, elapsed_ms) -> bool:
+        return elapsed_ms >= self.duration_ms
+
+    def _at(self, u):
+        (ax, ay), (bx, by), (cx, cy) = self._p0, self._p1, self._p2
+        v = 1 - u
+        x = v * v * ax + 2 * v * u * bx + u * u * cx
+        y = v * v * ay + 2 * v * u * by + u * u * cy
+        dx = 2 * v * (bx - ax) + 2 * u * (cx - bx)
+        dy = 2 * v * (by - ay) + 2 * u * (cy - by)
+        return x, y, math.atan2(dx, -dy)
+
+    def crafts(self, elapsed_ms) -> list[CraftPose]:
+        out = []
+        for k in range(self.count):
+            u = (elapsed_ms - k * self._gap_ms) / self._cross_ms
+            if not 0 <= u <= 1:
+                continue
+            x, y, heading = self._at(u)
+            glint = max(0.0, 1 - abs(u - self._glint_at) / 0.04) if self.name not in TRAINS \
+                else max(0.0, 1 - abs(u - self._glint_at - 0.02 * (k % 5)) / 0.02)
+            out.append(CraftPose(x, y, heading + self._attitude + elapsed_ms / 60000 * (self.name == "hubble"),
+                                 glint))
+        return out
+
+
 class Schedule:
     """When the next outing may start, in ms of time spent with the rocket at home."""
 
     def __init__(self, rng: random.Random | None = None, first_ms: float = 12000,
-                 gap_ms: tuple[float, float] = (45000, 90000)):
+                 gap_ms: tuple[float, float] = (45000, 90000), shares=None):
         self.rng = rng or random.Random()
+        self.shares = shares or OUTING_SHARES
         self.gap_ms = gap_ms
         self.due_at = first_ms
 
@@ -589,10 +730,10 @@ class Schedule:
         self.due_at = home_ms + self.rng.uniform(*self.gap_ms)
 
     def next_kind(self) -> str:
-        """The next outing: "tour", "tower" or "mars", picked at random by OUTING_SHARES."""
+        """The next outing ("tour", "tower" or a planet), picked at random by its share."""
         r = self.rng.random()
-        for kind, share in OUTING_SHARES:
+        for kind, share in self.shares:
             if r < share:
                 return kind
             r -= share
-        return OUTING_SHARES[-1][0]
+        return self.shares[-1][0]
