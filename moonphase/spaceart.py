@@ -798,14 +798,25 @@ def _hubble(cr, u):
 
 
 def _starlink(cr, u):
-    """A Starlink satellite: a flat, dark chassis with its single long solar array."""
-    _panel(cr, -0.025 * u, -0.23 * u, 0.05 * u, 0.34 * u, "#1f2a4a", "#7c8697", rows=8, mast=False)
-    cr.rectangle(-0.07 * u, 0.1 * u, 0.14 * u, 0.12 * u)
-    _hex(cr, "#5d636d")
+    """A Starlink satellite: the flat chassis, its Earth-facing side tiled with phased-array
+    antennas, and the single long solar array on its arm, about three times as long as it is
+    wide."""
+    cr.set_line_width(max(0.4, 0.01 * u))
+    _hex(cr, "#9aa1ab")
+    cr.move_to(0, 0.08 * u)
+    cr.line_to(0, -0.02 * u)
+    cr.stroke()
+    _panel(cr, -0.055 * u, -0.24 * u, 0.11 * u, 0.22 * u, "#1f2a4a", "#7c8697", rows=9, cols=3, mast=False)
+    cr.rectangle(-0.075 * u, 0.08 * u, 0.15 * u, 0.15 * u)
+    _hex(cr, "#c9ccd1")
     cr.fill_preserve()
     cr.set_line_width(max(0.3, 0.008 * u))
-    _hex(cr, "#b9bec6")
+    _hex(cr, "#6d737c")
     cr.stroke()
+    for k in range(4):                            # the phased-array antennas
+        cr.rectangle((-0.062 + (k % 2) * 0.064) * u, (0.093 + (k // 2) * 0.064) * u, 0.06 * u, 0.06 * u)
+        _hex(cr, "#2f333b")
+        cr.fill()
 
 
 def _kuiper(cr, u):

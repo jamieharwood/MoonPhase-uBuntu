@@ -654,11 +654,12 @@ class MarsTrip(PlanetTrip):
 # Amazon Kuiper satellites strung out one behind another, as they are just after launch.
 
 PASS_SHARES = (("iss", 0.3), ("tiangong", 0.2), ("hubble", 0.2), ("starlink", 0.15), ("kuiper", 0.15))
-#: Each craft's drawn size in ship heights, and its speed across the window in px/s
-CRAFT_SIZE = {"iss": 1.15, "tiangong": 1.0, "hubble": 0.75, "starlink": 1.1, "kuiper": 1.1}
+#: Each craft's drawing scale in ship heights (each satellite in a train comes out about as
+#: big as Hubble), and its speed across the window in px/s
+CRAFT_SIZE = {"iss": 1.15, "tiangong": 1.0, "hubble": 0.75, "starlink": 3.1, "kuiper": 2.5}
 CRAFT_SPEED = {"iss": 70.0, "tiangong": 75.0, "hubble": 80.0, "starlink": 90.0, "kuiper": 85.0}
-TRAINS = {"starlink": (12, 20), "kuiper": (6, 12)}   # how many in a train, after launch
-TRAIN_GAP = 0.6           # the gap between them, in ship heights
+TRAINS = {"starlink": (8, 14), "kuiper": (6, 10)}    # how many in a train, after launch
+TRAIN_GAP = {"starlink": 1.9, "kuiper": 1.5}         # from one to the next, in ship heights
 
 
 @dataclass(frozen=True)
@@ -686,7 +687,7 @@ class CraftPass:
         length = math.dist(self._p0, self._p1) + math.dist(self._p1, self._p2)
         self._cross_ms = length / CRAFT_SPEED[name] * 1000
         self.count = rng.randint(*TRAINS[name]) if name in TRAINS else 1
-        self._gap_ms = TRAIN_GAP * ship_h / CRAFT_SPEED[name] * 1000
+        self._gap_ms = TRAIN_GAP.get(name, 0) * ship_h / CRAFT_SPEED[name] * 1000
         self.duration_ms = self._cross_ms + (self.count - 1) * self._gap_ms
         self._attitude = rng.uniform(-0.5, 0.5) if name == "hubble" else 0.0
         self._glint_at = rng.uniform(0.3, 0.7)     # where along the path the sun catches it

@@ -131,6 +131,15 @@ class CraftPasses(unittest.TestCase):
         self.assertEqual(names, {"iss", "tiangong", "hubble", "starlink", "kuiper"})
         self.assertEqual(names, set(spaceart.CRAFT_EXTENT))
 
+    def test_train_satellites_are_drawn_as_big_as_hubble_and_never_overlap(self):
+        def span(name):
+            _, _, w, h = spaceart.CRAFT_EXTENT[name]
+            return max(w, h) * flight.CRAFT_SIZE[name]
+        for name in ("starlink", "kuiper"):
+            self.assertGreater(span(name) / span("hubble"), 0.75, name)
+            _, _, _, h = spaceart.CRAFT_EXTENT[name]
+            self.assertGreater(flight.TRAIN_GAP[name], h * flight.CRAFT_SIZE[name], name)
+
     def test_shares_add_up(self):
         self.assertAlmostEqual(sum(s for _, s in flight.PASS_SHARES), 1.0)
         self.assertAlmostEqual(sum(s for _, s in flight.OUTING_SHARES), 1.0)
