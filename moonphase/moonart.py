@@ -458,7 +458,10 @@ def _draw(cr, w, h, phase, now, light, glow, loop_now, rocket_away, lunar=None, 
         # The Sun behind the Moon: the Moon stays put, so the Sun moves the other way.
         from .spaceart import draw_sun
         sun_r = radius / solar.moon
-        draw_sun(cr, cx - solar.dx * sun_r, cy - solar.dy * sun_r, sun_r, solar, _NIGHT)
+        sx, sy = cx - solar.dx * sun_r, cy - solar.dy * sun_r
+        # Keep the glare and corona inside the widget, so they fade out rather than being cut off.
+        room = min(sx, w - sx, sy, h - sy) / sun_r
+        draw_sun(cr, sx, sy, sun_r, solar, _NIGHT, reach=max(1.1, room))
 
     cr.save()
     _circle(cr, cx, cy, radius)

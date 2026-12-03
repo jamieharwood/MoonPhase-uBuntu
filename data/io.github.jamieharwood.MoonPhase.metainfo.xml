@@ -16,6 +16,11 @@
   <url type="homepage">https://github.com/jamieharwood/MoonPhase-uBuntu</url>
   <content_rating type="oars-1.1"/>
   <releases>
+    <release version="1.9.1" date="2026-12-03">
+      <description>
+        <p>The solar eclipse's corona now fades out inside the Moon panel instead of being cut off at its edges, with finer streamers.</p>
+      </description>
+    </release>
     <release version="1.9.0" date="2026-12-03">
       <description>
         <p>Sky Calendar events, animated on their day.</p>
