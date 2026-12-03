@@ -863,3 +863,102 @@ def draw_craft(cr, name: str, x: float, y: float, size: float, night: bool = Fal
         cr.restore()
     finally:
         m._NIGHT = False
+
+
+# ── Sky Calendar events (``skyshow``) ────────────────────────────────────────
+
+def draw_meteor(cr, meteor, night: bool = False, light: bool = False):
+    """A meteor: a bright head with a tapering trail behind it. ``light`` draws it dark, for
+    light themes (like the moon view's stars)."""
+    m._NIGHT = night
+    try:
+        b = meteor.brightness
+        if b <= 0:
+            return
+        head_rgb, mid_rgb, tail_rgb = (((40, 60, 110), (60, 80, 140), (90, 110, 170)) if light else
+                                       ((255, 252, 240), (210, 225, 255), (160, 190, 255)))
+        ux, uy = math.cos(meteor.angle), math.sin(meteor.angle)
+        tx, ty = meteor.x - ux * meteor.length, meteor.y - uy * meteor.length
+        nx, ny = -uy, ux
+        width = 1.6 + 1.4 * b
+        trail = cairo.LinearGradient(meteor.x, meteor.y, tx, ty)
+        _stop(trail, 0, *head_rgb, 0.95 * b)
+        _stop(trail, 0.25, *mid_rgb, 0.55 * b)
+        _stop(trail, 1, *tail_rgb, 0)
+        cr.move_to(meteor.x + nx * width / 2, meteor.y + ny * width / 2)
+        cr.line_to(tx, ty)
+        cr.line_to(meteor.x - nx * width / 2, meteor.y - ny * width / 2)
+        cr.close_path()
+        cr.set_source(trail)
+        cr.fill()
+        head = cairo.RadialGradient(meteor.x, meteor.y, 0, meteor.x, meteor.y, 5 * b + 2)
+        _stop(head, 0, *head_rgb, b)
+        _stop(head, 1, *head_rgb, 0)
+        _circle(cr, meteor.x, meteor.y, 5 * b + 2)
+        cr.set_source(head)
+        cr.fill()
+    finally:
+        m._NIGHT = False
+
+
+def draw_sun(cr, x: float, y: float, r: float, eclipse, night: bool = False):
+    """The Sun at (x, y), radius ``r``, during a solar eclipse (a ``skyshow.SolarEclipse``),
+    drawn behind the Moon: its glare dims as it is covered, and near totality the pearly
+    corona shows. An annular eclipse leaves a bright ring round the Moon."""
+    if eclipse.appear <= 0:
+        return
+    previous = m._NIGHT
+    m._NIGHT = night
+    try:
+        cr.push_group()
+        covered = eclipse.covered
+        glare = cairo.RadialGradient(x, y, r * 0.9, x, y, r * 2.4)
+        _stop(glare, 0, 255, 226, 150, 0.6 * (1 - covered) ** 1.5)
+        _stop(glare, 1, 255, 226, 150, 0)
+        _circle(cr, x, y, r * 2.4)
+        cr.set_source(glare)
+        cr.fill()
+        corona = max(0.0, (covered - 0.96) / 0.04) if eclipse.moon >= 1 else 0.0
+        if corona > 0:
+            halo = cairo.RadialGradient(x, y, r * 0.95, x, y, r * 2.0)
+            _stop(halo, 0, 245, 248, 255, 0.9 * corona)
+            _stop(halo, 0.35, 215, 228, 255, 0.4 * corona)
+            _stop(halo, 1, 200, 215, 255, 0)
+            _circle(cr, x, y, r * 2.0)
+            cr.set_source(halo)
+            cr.fill()
+            for k, (reach, width) in enumerate(((1.0, 0.16), (0.6, 0.1), (0.85, 0.14), (0.5, 0.09),
+                                                (0.95, 0.15), (0.55, 0.1), (0.75, 0.12))):   # streamers
+                a = k * TAU / 7 + 0.4 + 0.25 * math.sin(k * 2.3)
+                d = 1 + reach * 0.5
+                cr.new_path()
+                _ellipse(cr, x + math.cos(a) * r * d, y + math.sin(a) * r * d, r * reach * 0.6, r * width, a)
+                _rgba(cr, 235, 240, 255, 0.16 * corona)
+                cr.fill()
+        disc = cairo.RadialGradient(x, y, 0, x, y, r)
+        _hex_stop(disc, 0, "#fffdf0")
+        _hex_stop(disc, 0.7, "#ffe58a")
+        _hex_stop(disc, 1, "#f6a93b")
+        _circle(cr, x, y, r)
+        cr.set_source(disc)
+        cr.fill()
+        cr.pop_group_to_source()
+        cr.paint_with_alpha(eclipse.appear)
+    finally:
+        m._NIGHT = previous
+
+
+def draw_solar_eclipse(cr, x: float, y: float, r: float, eclipse, night: bool = False):
+    """The Sun with the Moon in front, on its own (the app draws the Sun behind its animated
+    Moon instead; see ``moonart.draw``)."""
+    if eclipse.appear <= 0:
+        return
+    draw_sun(cr, x, y, r, eclipse, night)
+    previous = m._NIGHT
+    m._NIGHT = night
+    try:
+        _circle(cr, x + eclipse.dx * r, y + eclipse.dy * r, eclipse.moon * r)
+        _rgba(cr, 14, 15, 20, eclipse.appear)
+        cr.fill()
+    finally:
+        m._NIGHT = previous

@@ -16,6 +16,16 @@
   <url type="homepage">https://github.com/jamieharwood/MoonPhase-uBuntu</url>
   <content_rating type="oars-1.1"/>
   <releases>
+    <release version="1.9.0" date="2026-12-03">
+      <description>
+        <p>Sky Calendar events, animated on their day.</p>
+        <ul>
+          <li>Around each meteor shower's peak, meteors streak across the window from the shower's radiant, more for busy showers and fewer under a bright Moon</li>
+          <li>On a lunar eclipse, the Earth's shadow sweeps across the Moon, turning it coppery red when the eclipse is total</li>
+          <li>On a solar eclipse, the Sun appears behind the Moon and is covered: the corona shows at totality, and an annular eclipse leaves a ring of fire</li>
+        </ul>
+      </description>
+    </release>
     <release version="1.8.0" date="2026-12-03">
       <description>
         <p>Orbitly now speaks German, Spanish, French and Portuguese.</p>

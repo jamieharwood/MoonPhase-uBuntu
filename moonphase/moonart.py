@@ -408,17 +408,20 @@ def ship_height(w: float, h: float) -> float:
 
 def draw(cr, w: float, h: float, phase: float, now: float, light: bool,
          glow: tuple[float, float, float, float], night: bool = False,
-         loop_now: float | None = None, rocket_away: bool = False):
+         loop_now: float | None = None, rocket_away: bool = False, lunar=None, solar=None):
     """Draw one frame. ``now`` is a time in milliseconds, ``phase`` 0–1 (0 new, 0.5 full),
     ``light`` picks star colours for light themes, ``glow`` is the halo's RGBA (0–1) and
     ``night`` draws everything in dim red for night mode.
 
     ``loop_now`` is the landing loop's own clock (``now`` when not given), so the loop can
-    wait while the rocket is out on a tour of the window; ``rocket_away`` leaves the pad empty."""
+    wait while the rocket is out on a tour of the window; ``rocket_away`` leaves the pad empty.
+    ``lunar`` (a ``skyshow.LunarShadow``) draws the Earth's shadow across the Moon on the day of
+    a lunar eclipse, and ``solar`` (a ``skyshow.SolarEclipse``) puts the Sun behind the (new)
+    Moon on the day of a solar eclipse."""
     global _NIGHT
     _NIGHT = night
     try:
-        _draw(cr, w, h, phase, now, light, glow, now if loop_now is None else loop_now, rocket_away)
+        _draw(cr, w, h, phase, now, light, glow, now if loop_now is None else loop_now, rocket_away, lunar, solar)
     finally:
         _NIGHT = False
 
@@ -434,7 +437,7 @@ def draw_rocket(cr, x: float, y: float, height: float, angle: float, thrust: flo
         _NIGHT = False
 
 
-def _draw(cr, w, h, phase, now, light, glow, loop_now, rocket_away):
+def _draw(cr, w, h, phase, now, light, glow, loop_now, rocket_away, lunar=None, solar=None):
     # Stars drifting slowly to the right and twinkling
     star = (40, 60, 90, 0.55) if light else (255, 255, 255, 0.9)
     for st in STARS:
@@ -450,6 +453,12 @@ def _draw(cr, w, h, phase, now, light, glow, loop_now, rocket_away):
 
     halo, size = _halo_layer(cr, radius, glow)
     _blit(cr, halo, cx - size / 2, cy - size / 2, size, 0.55 + 0.45 * pulse)
+
+    if solar is not None:
+        # The Sun behind the Moon: the Moon stays put, so the Sun moves the other way.
+        from .spaceart import draw_sun
+        sun_r = radius / solar.moon
+        draw_sun(cr, cx - solar.dx * sun_r, cy - solar.dy * sun_r, sun_r, solar, _NIGHT)
 
     cr.save()
     _circle(cr, cx, cy, radius)
@@ -499,6 +508,12 @@ def _draw(cr, w, h, phase, now, light, glow, loop_now, rocket_away):
 
     limb, size = _limb_layer(cr, radius)
     _blit(cr, limb, cx - radius, cy - radius, size)
+    if solar is not None and solar.covered > 0:
+        # Against the Sun the Moon is a black disc, its night side towards us (the base and
+        # rocket, drawn next, stay visible).
+        _circle(cr, cx, cy, radius)
+        _rgba(cr, 10, 11, 16, min(1.0, solar.appear * (0.55 + 0.45 * solar.covered)))
+        cr.fill()
 
     bx, by, bz = project(0.22, -0.38)
     base_scale = radius * 0.34 * max(bz, 0.35)
@@ -509,6 +524,8 @@ def _draw(cr, w, h, phase, now, light, glow, loop_now, rocket_away):
                                          bx, from_x, from_y, grounded_y, ship_h)
     closeness = 0.0 if rocket_away else 1 - min(1, math.hypot(px - bx, py - grounded_y) / (ship_h * 1.4))
     _moon_base(cr, bx, by, base_scale, now, thrust * closeness)
+    if lunar is not None:
+        _earth_shadow(cr, cx, cy, radius, lunar)
     cr.restore()
 
     if not rocket_away:
@@ -519,6 +536,34 @@ def _draw(cr, w, h, phase, now, light, glow, loop_now, rocket_away):
     _rgba(cr, 255, 248, 230, 0.35)
     cr.set_line_width(1.2)
     cr.stroke()
+
+
+def _earth_shadow(cr, cx, cy, radius, shadow):
+    """The Earth's shadow on the Moon (already clipped to its disc): the soft penumbra, then
+    the umbra, which leaves the Moon a dim coppery red rather than black, lit by sunlight
+    bent through the Earth's atmosphere."""
+    from .skyshow import PENUMBRA, UMBRA
+    sx, sy = cx + shadow.dx * radius, cy + shadow.dy * radius
+    pen = cairo.RadialGradient(sx, sy, UMBRA * radius * 0.85, sx, sy, PENUMBRA * radius)
+    _stop(pen, 0, 12, 8, 10, 0.6)
+    _stop(pen, 0.55, 12, 8, 10, 0.35)
+    _stop(pen, 1, 12, 8, 10, 0)
+    cr.rectangle(cx - radius, cy - radius, 2 * radius, 2 * radius)
+    cr.set_source(pen)
+    cr.fill()
+    if shadow.umbra <= 0:
+        return
+    r = UMBRA * radius
+    cr.save()
+    cr.set_operator(cairo.OPERATOR_MULTIPLY)        # tint the lit surface rather than paint over it
+    copper = cairo.RadialGradient(sx, sy, r * 0.2, sx, sy, r)
+    _stop(copper, 0, 120, 38, 18, shadow.umbra)
+    _stop(copper, 0.9, 165, 62, 30, shadow.umbra)
+    _stop(copper, 1, 200, 110, 70, 0)
+    _circle(cr, sx, sy, r)
+    cr.set_source(copper)
+    cr.fill()
+    cr.restore()
 
 
 # ── Catch tower ──────────────────────────────────────────────────────────────

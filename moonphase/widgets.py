@@ -3,12 +3,12 @@
 from __future__ import annotations
 
 import math
-from datetime import datetime
+from datetime import date, datetime
 
 import cairo
 import gi
 
-from . import flight, i18n, moonart, spaceart
+from . import flight, i18n, moonart, skyevents, skyshow, spaceart
 
 gi.require_version("Gtk", "4.0")
 gi.require_version("Graphene", "1.0")
@@ -92,6 +92,13 @@ class MoonView(CairoWidget):
         self._pass_schedule = flight.Schedule(first_ms=30000, gap_ms=(40000, 80000),
                                               shares=flight.PASS_SHARES)
         self.force_craft: str | None = None    # tests and demos: "iss", "tiangong", "hubble", "starlink" or "kuiper" next
+        # Sky Calendar events on their day (see skyshow): meteors, and lunar and solar eclipses
+        self.event_date: date | None = None    # tests and demos: pretend it is this day
+        self._events_day: date | None = None
+        self._shower = None                    # (SkyEvent, meteors a minute) today, or None
+        self._lunar = None                     # today's lunar eclipse, or None
+        self._solar = None                     # today's solar eclipse, or None
+        self._meteors: skyshow.MeteorStream | None = None
         self._tour_start = 0.0
         self._tour_loop = 0.0        # the loop waits here (a whole number of loops) during a tour
         self._settings = Gtk.Settings.get_default()
@@ -120,6 +127,8 @@ class MoonView(CairoWidget):
             self._tick_id = 0
             self._end_tour(self._now)
             self._end_pass()
+            if self._layer:
+                self._layer.show_sky([], None)
             self._now = moonart.STILL_FRAME_MS
             self._loop_offset = 0.0
             self.queue_draw()
@@ -143,7 +152,47 @@ class MoonView(CairoWidget):
         ok, out = self.compute_point(target, p)
         return (out.x, out.y) if ok else None
 
+    def _sky_events(self):
+        """Look up today's Sky Calendar events, once a day."""
+        today = self.event_date or date.today()
+        if today != self._events_day:
+            self._events_day = today
+            self._shower = skyshow.shower_today(today)
+            self._lunar = skyshow.eclipse_today(today, skyevents.LUNAR_ECLIPSE)
+            self._solar = skyshow.eclipse_today(today, skyevents.SOLAR_ECLIPSE)
+            self._meteors = None
+
+    def solar_eclipse(self, now):
+        """The Sun behind the Moon now, on the day of a solar eclipse."""
+        if not self.tours_enabled:
+            return None
+        self._sky_events()
+        return skyshow.solar_eclipse(now, skyshow.eclipse_kind(self._solar)) if self._solar else None
+
+    def lunar_shadow(self, now):
+        """The Earth's shadow on the Moon now, on the day of a lunar eclipse."""
+        if not self.tours_enabled:
+            return None
+        self._sky_events()
+        return skyshow.lunar_shadow(now, skyshow.eclipse_kind(self._lunar)) if self._lunar else None
+
+    def _fly_events(self, now):
+        """Meteors on shower nights and the Sun on solar eclipse days, on the flight layer."""
+        if self._layer is None:
+            return
+        self._sky_events()
+        lw, lh = self._layer.get_width(), self._layer.get_height()
+        meteors, sun = [], None             # the Sun is drawn in the moon view (moonart)
+        if self.tours_enabled and self._shower:
+            event, per_minute = self._shower
+            if self._meteors is None or self._meteors.key != event.key:
+                self._meteors = skyshow.MeteorStream(event.key, per_minute)
+            self._meteors.update(now, lw, lh)
+            meteors = self._meteors.meteors(now)
+        self._layer.show_sky(meteors, sun)
+
     def _fly(self, prev, now):
+        self._fly_events(now)
         self._fly_craft(prev, now)
         if self._tour is not None:
             elapsed = now - self._tour_start
@@ -237,7 +286,8 @@ class MoonView(CairoWidget):
     def draw(self, cr, w, h):
         loop_now = self._tour_loop if self._tour else self._now - self._loop_offset
         moonart.draw(cr, w, h, self.phase, self._now, PALETTE["light"], PALETTE["glow"], PALETTE["night"],
-                     loop_now=loop_now, rocket_away=self._tour is not None)
+                     loop_now=loop_now, rocket_away=self._tour is not None, lunar=self.lunar_shadow(self._now),
+                     solar=self.solar_eclipse(self._now))
 
 
 class FlightLayer(Gtk.Widget):
@@ -263,6 +313,8 @@ class FlightLayer(Gtk.Widget):
         self._mars_cache: tuple[tuple, tuple] | None = None   # (key, (texture, rect))
         self._craft: tuple[str, float, list[flight.CraftPose], bool] | None = None
         self._craft_cache: dict = {}                          # (name, size, glint, night, scale) -> texture
+        self._meteor_list: list = []
+        self._sun = None                                       # (x, y, radius, skyshow.SolarEclipse)
         self._behind = False
         self._ship_h = 30.0
         self._now = 0.0
@@ -274,6 +326,28 @@ class FlightLayer(Gtk.Widget):
         self._pose, self._ship_h, self._now, self._night, self._tower = pose, ship_h, now, night, tower
         self._mars, self._behind = mars, behind
         self.queue_draw()
+
+    def show_sky(self, meteors: list, sun):
+        """Meteors (``skyshow.Meteor``) and a solar eclipse's Sun, ``(x, y, radius, state)``."""
+        if meteors or sun or self._meteor_list or self._sun:
+            self._meteor_list, self._sun = meteors, sun
+            self.queue_draw()
+
+    def _sky(self, snapshot):
+        night = PALETTE["night"]
+        if self._sun:
+            x, y, r, state = self._sun
+            reach = 2.7 * r
+            tex, rect = self._texture(x - reach, y - reach, 2 * reach, 2 * reach,
+                                      lambda cr: spaceart.draw_solar_eclipse(cr, x, y, r, state, night))
+            snapshot.append_texture(tex, rect)
+        for m in self._meteor_list:
+            tail_x, tail_y = m.x - math.cos(m.angle) * m.length, m.y - math.sin(m.angle) * m.length
+            pad = 9
+            x0, y0 = min(m.x, tail_x) - pad, min(m.y, tail_y) - pad
+            w, h = abs(m.x - tail_x) + 2 * pad, abs(m.y - tail_y) + 2 * pad
+            tex, rect = self._texture(x0, y0, w, h, lambda cr, m=m: spaceart.draw_meteor(cr, m, night, PALETTE["light"]))
+            snapshot.append_texture(tex, rect)
 
     def show_crafts(self, name: str | None, size: float, poses: list[flight.CraftPose], night: bool):
         """Draw spacecraft ``name`` at each of ``poses`` (none: clear them)."""
@@ -369,8 +443,10 @@ class FlightLayer(Gtk.Widget):
         snapshot.restore()
 
     def do_snapshot(self, snapshot):
+        if self._meteor_list or self._sun:
+            self._sky(snapshot)               # the sky itself: behind everything else
         if self._craft:
-            self._crafts(snapshot)            # low Earth orbit: behind everything else
+            self._crafts(snapshot)            # low Earth orbit
         if self._tower:
             self._tower_part(snapshot, "back")
         if not self._behind:
