@@ -37,6 +37,7 @@ Orbitly shows tonight's Moon and what is happening in the sky, as a native GTK4 
 * History charts of 35 metrics, with CSV export
 * Ten colour themes, or follow your desktop's light and dark style
 * Night mode: red on black, to keep your night vision while stargazing
+* In English, German, Spanish, French and Portuguese, following your desktop's language
 * Now and then the Moon's rocket flies around the window, visits a catch tower, orbits any planet from Mercury to Pluto (and lands on Mars) or a deep-space probe; the ISS, Tiangong, Hubble and trains of Starlink and Amazon Kuiper satellites pass overhead
 
 **Private by design**

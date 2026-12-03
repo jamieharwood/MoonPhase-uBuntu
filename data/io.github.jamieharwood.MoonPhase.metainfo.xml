@@ -16,6 +16,15 @@
   <url type="homepage">https://github.com/jamieharwood/MoonPhase-uBuntu</url>
   <content_rating type="oars-1.1"/>
   <releases>
+    <release version="1.8.0" date="2026-12-03">
+      <description>
+        <p>Orbitly now speaks German, Spanish, French and Portuguese.</p>
+        <ul>
+          <li>The whole app is translated, with the same wording as the web dashboard and the Android app, and numbers and dates written the local way</li>
+          <li>It follows your desktop's language, or pick one in Preferences</li>
+        </ul>
+      </description>
+    </release>
     <release version="1.7.0" date="2026-12-03">
       <description>
         <p>The whole Solar System, spacecraft overhead, and a sky calendar.</p>

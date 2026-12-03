@@ -25,6 +25,7 @@ Other features:
 - **Themes** (main menu → *Theme*): follow the desktop, or pick one of ten palettes from the web dashboard (Classic, Light, Monochrome, Mission Blue, Sky, Neon, Daylight, Indigo, Copper, Gold).
 - **Space animations** (on by default; *Preferences → Display*): now and then the moon base's rocket keeps going when it takes off, flies a random loop around the whole window and comes back to land. Sometimes a catch tower rises in the bottom-right corner instead: the rocket is caught by its arms, lowered onto the launch table, and launches from it to fly home while the tower sinks out of sight. Or Mars appears somewhere in the window: the rocket orbits it, passing behind the planet on the far side, lands on its surface, takes off again and flies home as Mars fades. The other planets, Pluto, and the James Webb, Voyager and New Horizons probes turn up the same way for an orbit and a flyby (Saturn and Uranus with their rings). Separately, now and then a spacecraft from low Earth orbit drifts across the window, drawn with its real layout and facing the way it flies: the ISS, Tiangong, Hubble, or a train of Starlink or Amazon Kuiper satellites. It flies on a layer that never takes clicks, and stays home when the moon is hidden or desktop animations are off.
 - **Night mode** (main menu, *Preferences* or <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>N</kbd>): red on black for stargazing, as in the Android app. It replaces the theme, draws the Moon in red and hides the colour emoji, so no green or blue light reaches dark-adapted eyes.
+- **Languages**: English, German, Spanish, French and Portuguese (Brazil). Orbitly follows the desktop's language (`LANGUAGE` / `LANG`), or pick one in *Preferences → Display → Language* (applies the next time it starts). Numbers and dates are written the local way. Most strings are shared with the web dashboard and the Android app.
 - **Refresh**: the button, <kbd>F5</kbd> or <kbd>Ctrl</kbd>+<kbd>R</kbd>. Calculated values update every minute. Live feeds are re-fetched every 15 minutes and at 00:01 and 12:01 UTC, as in the original. Cached results are kept (Kp for 15 minutes, James Webb for 1 hour, LEO for 6 hours).
 - **Desktop notifications** for geomagnetic storms (Kp ≥ 5) and for the full moon tonight or tomorrow, at most once every 6 hours per alert.
 - **Awtrix clock push** (optional): sends the same `/api/custom` metrics as the original.
@@ -124,6 +125,9 @@ moonphase/moonart.py    animated moon drawing (pycairo port of the web dashboard
 moonphase/flight.py     the rocket's outings: window loops, catch-tower trips and planet orbits, limited turn rate; spacecraft passes
 moonphase/spaceart.py   the planets, the deep-space probes and the near-Earth spacecraft (ISS, Tiangong, Hubble, Starlink, Kuiper), drawn with cairo
 moonphase/skyevents.py  the sky calendar: meteor shower peaks and eclipses (port of the Android app)
+moonphase/i18n.py       translations: language choice, Android-style placeholders, plurals, local numbers and dates
+moonphase/strings_shared.json   strings shared with the web dashboard and Android app (from tools/sync_strings.py)
+moonphase/strings_desktop.json  strings only the desktop app uses
 moonphase/window.py     the libadwaita main window
 moonphase/app.py        Adw.Application entry point
 data/                   .desktop launcher, icon, AppStream metainfo

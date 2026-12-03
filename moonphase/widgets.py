@@ -8,7 +8,7 @@ from datetime import datetime
 import cairo
 import gi
 
-from . import flight, moonart, spaceart
+from . import flight, i18n, moonart, spaceart
 
 gi.require_version("Gtk", "4.0")
 gi.require_version("Graphene", "1.0")
@@ -474,10 +474,11 @@ class HistoryChart(CairoWidget):
         self.set_hexpand(True)
         self.points: list[tuple[datetime, float]] = []
         self.label = ""
-        self.message = "No history yet"
+        self.message = i18n.t("history_no_data")
 
-    def set_data(self, points, label: str, message: str = "No history yet"):
-        self.points, self.label, self.message = points, label, message
+    def set_data(self, points, label: str, message: str | None = None):
+        self.points, self.label = points, label
+        self.message = message or i18n.t("history_no_data")
         self.queue_draw()
 
     def draw(self, cr, w, h):
@@ -524,7 +525,7 @@ class HistoryChart(CairoWidget):
         for i in idxs:
             ts = self.points[i][0]
             x, _ = xy(ts, lo)
-            txt = ts.strftime("%d %b %y")
+            txt = f"{i18n.short_date(ts)} {ts:%y}"
             ext = cr.text_extents(txt)
             x = min(max(x - ext.width / 2, left), left + pw - ext.width)
             cr.move_to(x, h - 12)
@@ -554,9 +555,9 @@ class HistoryChart(CairoWidget):
 def _fmt(v: float) -> str:
     a = abs(v)
     if a >= 100_000:
-        return f"{v:,.0f}"
+        return i18n.number(v)
     if a >= 100:
-        return f"{v:.1f}"
+        return i18n.number(v, 1, False)
     if a >= 1:
-        return f"{v:.3f}"
-    return f"{v:.4f}"
+        return i18n.number(v, 3, False)
+    return i18n.number(v, 4, False)
