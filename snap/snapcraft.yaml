@@ -4,27 +4,36 @@ base: core24
 version: '1.9.1'
 license: MIT
 contact: https://github.com/jamieharwood/MoonPhase-uBuntu/issues
-summary: Moon phase, sunrise and sunset, aurora alerts, the ISS and planets at a glance
+summary: "Almost live night-sky dashboard: Moon, storms, sky events and people in space"
 description: |
-  Orbitly shows tonight's Moon and what is happening in the sky, as a native
-  Ubuntu desktop app.
+  Orbitly is an almost live night-sky dashboard for the Linux desktop: tonight's Moon, sky events, geomagnetic activity and people in space.
 
-  * An animated Moon showing tonight's phase, with the exact dates of the next new and full moon
-  * Space animations: the Moon's rocket visits every planet out to Pluto and the deep-space probes, while the ISS, Tiangong, Hubble and trains of Starlink and Amazon Kuiper satellites drift overhead
-  * A sky calendar of meteor shower peaks and eclipses, animated on the day
-  * Sunrise, sunset and daylight hours for your location
-  * NOAA aurora Kp index, with a desktop notification during storms
-  * ISS, Tiangong and Hubble altitudes, Starlink counts and who is in space
-  * Distances to the planets and to Voyager, New Horizons and James Webb
+  **What you see**
+
+  * Moon phase, illumination and distance, with the exact dates of the next new and full moon
+  * A sky calendar of meteor shower peaks (with how bright the Moon will be) and eclipses, animated on the day
+  * NOAA aurora Kp index
+  * Desktop notifications for geomagnetic storms and for a full moon tonight or tomorrow
+  * ISS, Tiangong and Hubble altitudes, Starlink and Amazon Kuiper counts, and who is in space
+  * Distances and light travel times to the planets, and how far Voyager 1 and 2, New Horizons and James Webb are from Earth
+  * Upcoming solstices, perihelion and aphelion
   * History charts of 35 metrics, with CSV export
+  * Ten colour themes, or follow your desktop's light and dark style
   * Night mode: red on black, to keep your night vision while stargazing
-  * In English, German, Spanish, French and Portuguese
+  * In English, German, Spanish, French and Portuguese, following your desktop's language
+  * Now and then the Moon's rocket flies around the window, visits a catch tower, orbits any planet from Mercury to Pluto (and lands on Mars) or a deep-space probe; the ISS, Tiangong, Hubble and trains of Starlink and Amazon Kuiper satellites pass overhead
 
-  Planet, Moon and probe positions are calculated on your computer and checked
-  against NASA JPL Horizons. No account, no ads, no tracking.
-website: https://github.com/jamieharwood/MoonPhase-uBuntu
+  **Private by design**
+
+  Planet, Moon and probe positions are calculated on your computer and checked against NASA JPL Horizons. Orbitly only goes online for almost live feeds (aurora, satellites, people in space, and James Webb's position from JPL). No account, no adverts, no tracking.
+
+  The web dashboard is at https://getorbitly.app
+website: https://getorbitly.app
 source-code: https://github.com/jamieharwood/MoonPhase-uBuntu
 issues: https://github.com/jamieharwood/MoonPhase-uBuntu/issues
+donation:
+  - https://ko-fi.com/jamieharwood  # // pragma: allowlist secret
+  - https://github.com/sponsors/jamieharwood  # // pragma: allowlist secret
 icon: data/io.github.jamieharwood.MoonPhase.svg
 
 grade: stable
