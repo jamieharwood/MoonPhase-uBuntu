@@ -4,8 +4,10 @@ Run from the repo root:  python3 store-src/make_snap_graphics.py
 Inputs: the app's SVG icon, raw window captures (store-src/capture-*.png, taken with
 `import -window` on X11 of the app running in the snap's own GNOME runtime: the overview with
 a Saturn flyby and the ISS passing, the Sky Calendar and history chart with Geminid meteors in
-Sky, night mode with a James Webb flyby, a total solar eclipse in German in Classic, and a
-total lunar eclipse during a catch-tower visit with a Kuiper train in Neon) and the Barlow fonts (SIL OFL) also used by the Android watch face.
+Sky, night mode with a James Webb flyby, a total solar eclipse in German in Classic, and the
+main menu open in Neon during a total lunar eclipse). The menu shot is a crop of the screen
+(`import -window root`), as the menu is a window of its own, so it is taken exactly at the
+window's edges and keeps its dark rim. and the Barlow fonts (SIL OFL) also used by the Android watch face.
 """
 import math
 import random
@@ -82,11 +84,12 @@ def banner():
     img.save(f"{OUT}/banner.png", optimize=True)
 
 
-def window_only(path):
-    """Cut the window out of an X11 capture and give it back its rounded corners."""
+def window_only(path, exact=False):
+    """Cut the window out of an X11 capture and give it back its rounded corners. An `exact`
+    capture is already cut to the window's edges."""
     raw = Image.open(path).convert("RGB")
-    box = raw.convert("L").point(lambda v: 255 if v > 12 else 0).getbbox()
-    win = raw.crop(box)
+    box = None if exact else raw.convert("L").point(lambda v: 255 if v > 12 else 0).getbbox()
+    win = raw.crop(box) if box else raw
     radius = 24
     mask = Image.new("L", win.size, 0)
     ImageDraw.Draw(mask).rounded_rectangle([0, 0, win.width - 1, win.height - 1], radius, fill=255)
@@ -95,9 +98,9 @@ def window_only(path):
     return out
 
 
-def screenshot(src, name):
+def screenshot(src, name, exact=False):
     # Window on the icon's sky, with a soft shadow; 16:10-ish, under 2 MB.
-    win = window_only(src)
+    win = window_only(src, exact)
     scale = 1600 / win.width
     win = win.resize((round(win.width * scale), round(win.height * scale)), Image.LANCZOS)
     pad_x, pad_y = 120, 90
@@ -117,8 +120,8 @@ if __name__ == "__main__":
     banner()
     screenshot("store-src/capture-overview.png", "screenshot-1-overview")
     screenshot("store-src/capture-sky.png", "screenshot-2-sky-calendar")
-    # The Snap Store takes up to five images; the rest show night mode and the Sky Calendar's
-    # eclipses (in German in Classic, and in Neon at the catch tower).
+    # The Snap Store takes up to five images; the rest show night mode, a solar eclipse (in
+    # German in Classic) and the main menu (in Neon, during a lunar eclipse).
     screenshot("store-src/capture-night.png", "screenshot-3-night-mode")
     screenshot("store-src/capture-solar.png", "screenshot-4-solar-eclipse")
-    screenshot("store-src/capture-lunar.png", "screenshot-5-lunar-eclipse")
+    screenshot("store-src/capture-menu.png", "screenshot-5-main-menu", exact=True)
