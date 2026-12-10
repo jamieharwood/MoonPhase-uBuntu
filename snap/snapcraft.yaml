@@ -76,6 +76,9 @@ parts:
       sed -i -e 's|^Exec=.*|Exec=orbitly|' \
              -e 's|^Icon=.*|Icon=${SNAP}/meta/gui/icon.svg|' \
         "$CRAFT_PART_INSTALL/usr/share/applications/io.github.jamieharwood.MoonPhase.desktop"
+      # For the About window's icon (the snap has no icon theme of its own; see app.py)
+      install -Dm644 data/io.github.jamieharwood.MoonPhase.svg \
+        "$CRAFT_PART_INSTALL/app/icons/io.github.jamieharwood.MoonPhase.svg"
       install -Dm644 data/io.github.jamieharwood.MoonPhase.metainfo.xml \
         "$CRAFT_PART_INSTALL/usr/share/metainfo/io.github.jamieharwood.MoonPhase.metainfo.xml"
       find "$CRAFT_PART_INSTALL" -name __pycache__ -prune -exec rm -rf {} +

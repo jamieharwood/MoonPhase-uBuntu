@@ -10,10 +10,24 @@ import gi
 
 gi.require_version("Gtk", "4.0")
 gi.require_version("Adw", "1")
-from gi.repository import Adw, Gio, Gtk  # noqa: E402
+from gi.repository import Adw, Gdk, Gio, Gtk  # noqa: E402
 
 from . import __version__, i18n  # noqa: E402
 from .config import APP_ID, Settings  # noqa: E402
+
+
+def _add_icon_path():
+    """Let the icon theme find the app icon where it isn't installed into one: the snap
+    (``app/icons``, see snapcraft.yaml) and a run from source (``data/``). Without it the
+    About window shows the missing-icon image."""
+    theme = Gtk.IconTheme.get_for_display(Gdk.Display.get_default())
+    if theme.has_icon(APP_ID):
+        return
+    root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    for folder in (os.path.join(root, "icons"), os.path.join(root, "data")):
+        if os.path.isfile(os.path.join(folder, APP_ID + ".svg")):
+            theme.add_search_path(folder)
+            return
 
 
 class MoonPhaseApp(Adw.Application):
@@ -46,6 +60,7 @@ class MoonPhaseApp(Adw.Application):
         self.window.present()
 
     def _about(self, *_):
+        _add_icon_path()
         dlg = Adw.AboutWindow(
             transient_for=self.window,
             application_name="Orbitly",
