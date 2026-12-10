@@ -21,7 +21,7 @@ It shows the same astronomy data, but as a desktop app instead of a server and b
 
 Other features:
 
-- **Main menu** (the ☰ button or <kbd>F10</kbd>): a panel laid out like the web dashboard's menu, with theme swatches, night mode, distance units, language, the Flybys switches and notifications, then Ko-fi, GitHub Sponsors, *Send feedback* and an *Advanced* section (Populate Past, Export CSV, Reset History, Preferences, Keyboard Shortcuts, About). Settings apply at once and leave the panel open; an action, a click outside or <kbd>Esc</kbd> closes it.
+- **Main menu** (the ☰ button or <kbd>F10</kbd>): a panel laid out like the web dashboard's menu, with theme swatches, night mode, distance units, language, the Flybys switches and notifications, then Ko-fi, GitHub Sponsors, *Send feedback*, Preferences, Keyboard Shortcuts, About and a locked *Advanced* section (Populate Past, Reset History). Export CSV is the button on the History card. Settings apply at once and leave the panel open; an action, a click outside or <kbd>Esc</kbd> closes it.
 - **Units**: AU, km or miles (main menu → *Distance units*) for Solar System and Deep Space distances. Near-Earth values (the Moon, orbit altitudes, James Webb) are always in km or miles, never AU.
 - **Themes** (main menu → *Theme*): pick one of ten palettes from the web dashboard (Classic, Light, Monochrome, Mission Blue, Sky, Neon, Daylight, Indigo, Copper, Gold), or follow the desktop.
 - **Space animations** (on by default; *Preferences → Display*): now and then the moon base's rocket keeps going when it takes off, flies a random loop around the whole window and comes back to land. Sometimes a catch tower rises in the bottom-right corner instead: the rocket is caught by its arms, lowered onto the launch table, and launches from it to fly home while the tower sinks out of sight. Or Mars appears somewhere in the window: the rocket orbits it, passing behind the planet on the far side, lands on its surface, takes off again and flies home as Mars fades. The other planets, Pluto, and the James Webb, Voyager and New Horizons probes turn up the same way for an orbit and a flyby (Saturn and Uranus with their rings). Separately, now and then a spacecraft from low Earth orbit drifts across the window, drawn with its real layout and facing the way it flies: the ISS, Tiangong, Hubble, or a train of Starlink or Amazon Kuiper satellites. It flies on a layer that never takes clicks, and stays home when the moon is hidden or desktop animations are off. On the Sky Calendar's days the sky joins in: around each meteor shower's peak, meteors streak across the window from the shower's radiant (more for busy showers like the Geminids, fewer under a bright Moon); on a lunar eclipse the Earth's shadow sweeps across the animated Moon, turning it coppery red when total; and on a solar eclipse the Sun appears behind the Moon and is covered, showing the corona at totality or a ring of fire when annular.
@@ -107,6 +107,10 @@ The original app's environment variables still work and take priority:
   so the web app and the desktop app can share one history database. Needs `python3-pymongo`.
 
 As in the web app, history keeps one snapshot per UTC day: the first refresh after 00:00 UTC saves it (exactly 00:00 if Orbitly is open then). *Populate Past* adds one a day at 12:00 UTC, as the web app's Populate does.
+
+### Admin key
+
+*Populate Past* and *Reset History* are in the main menu's *Advanced* section, which opens only with the admin key. As on the web, only a salted PBKDF2 hash of the key is stored: in MongoDB's `admin_keys` collection when history is in MongoDB (the web app's record, so its key works here too), otherwise in `~/.config/moonphase/admin_key`. With no key anywhere, *Advanced* asks you to choose one; `ADMIN_API_KEY` also sets it at start-up. Unlocking lasts until *Lock* or until Orbitly closes.
 
 ## Development
 

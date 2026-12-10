@@ -24,6 +24,7 @@
           <li>Flybys switches: turn the rocket's trips to the planets and probes, the satellite passes, or the meteor showers and eclipses off on their own</li>
           <li>Send feedback, Support Orbitly on Ko-fi and Sponsor Orbitly on GitHub in the main menu</li>
           <li>The Keyboard Shortcuts window opens again</li>
+          <li>Populate Past and Reset History sit in an Advanced section locked by an admin key, stored only as a salted hash (shared with the web app when history is in MongoDB)</li>
           <li>History keeps one snapshot per UTC day, like the web app: the first refresh after 00:00 UTC, and 12:00 UTC for Populate Past</li>
         </ul>
       </description>

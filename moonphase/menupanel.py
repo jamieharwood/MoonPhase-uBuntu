@@ -1,14 +1,16 @@
 """The main menu: a panel laid out like the web dashboard's settings menu.
 
 Theme swatches, night mode, distance units, language, the Flybys switches and
-notifications, then the links (Ko-fi, GitHub Sponsors, feedback) and an Advanced
-section with the history actions. Settings apply at once and leave the panel open;
+notifications, then the links (Ko-fi, GitHub Sponsors, feedback), Preferences, Keyboard
+Shortcuts and About, and an Advanced section whose history actions (Populate Past, Reset
+History) unlock only with the admin key (see adminkey). Settings apply at once and leave the panel open;
 an action, a click outside or Escape closes it.
 """
 
 from __future__ import annotations
 
 import math
+import threading
 
 import gi
 
@@ -160,9 +162,15 @@ class MenuPanel(Gtk.Popover):
         items.append(self._item("♥︎", t("w_sponsor_github"), "win.sponsor"))
         items.append(self._item("✉︎", t("menu_feedback"), "win.feedback"))
 
+        items.append(self._item("⚙︎", t("u_preferences"), "win.preferences"))
+        items.append(self._item("⌨︎", t("u_shortcuts"), "win.show-help-overlay"))
+        items.append(self._item("ℹ︎", t("u_about"), "app.about"))
+
+        # Advanced: the history actions, behind the admin key (see adminkey)
         adv = Gtk.Button(css_classes=["flat", "mp-menu-item"])
         row = Gtk.Box(spacing=10)
-        row.append(Gtk.Label(label="⚙︎", css_classes=["mp-menu-glyph"]))
+        self.lock_icon = Gtk.Image(icon_name="changes-prevent-symbolic", css_classes=["mp-menu-glyph"])
+        row.append(self.lock_icon)
         row.append(Gtk.Label(label=t("menu_advanced"), xalign=0, hexpand=True))
         self.chevron = Gtk.Image(icon_name="go-next-symbolic", css_classes=["mp-chevron"])
         row.append(self.chevron)
@@ -170,13 +178,54 @@ class MenuPanel(Gtk.Popover):
         adv.connect("clicked", self._toggle_advanced)
         items.append(adv)
         self.advanced = Gtk.Revealer(transition_type=Gtk.RevealerTransitionType.SLIDE_DOWN)
-        adv_box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=2, margin_start=24)
-        for label, action in ((t("u_populate_menu"), "win.populate"), (t("u_export_menu"), "win.export"),
-                              (t("u_reset_menu"), "win.reset"), (t("u_preferences"), "win.preferences"),
-                              (t("u_shortcuts"), "win.show-help-overlay"), (t("u_about"), "app.about")):
-            adv_box.append(self._item("", label, action))
+        # One of three pages shows at a time (a Gtk.Stack asked for a far wider panel here).
+        adv_box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, margin_start=24, margin_end=8)
         self.advanced.set_child(adv_box)
+        self.adv_pages: dict[str, Gtk.Widget] = {}
         items.append(self.advanced)
+
+        # Locked: enter the key
+        unlock = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6, margin_top=4, margin_bottom=6)
+        self.key_entry = Gtk.PasswordEntry(show_peek_icon=True, placeholder_text=t("menu_key_placeholder"),
+                                           activates_default=False)
+        self.key_entry.connect("activate", self._on_unlock)
+        self.unlock_btn = Gtk.Button(label=t("menu_unlock"), css_classes=["suggested-action"])
+        self.unlock_btn.connect("clicked", self._on_unlock)
+        r = Gtk.Box(spacing=6)
+        self.key_entry.set_hexpand(True)
+        r.append(self.key_entry)
+        r.append(self.unlock_btn)
+        unlock.append(r)
+        self.unlock_msg = Gtk.Label(xalign=0, wrap=True, max_width_chars=34, css_classes=["mp-menu-hint"])
+        unlock.append(self.unlock_msg)
+        self._adv_page(adv_box, "locked", unlock)
+
+        # No key anywhere yet: choose one
+        new = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6, margin_top=4, margin_bottom=6)
+        new.append(Gtk.Label(label=t("u_key_new_hint"), xalign=0, wrap=True, max_width_chars=34,
+                             css_classes=["mp-menu-hint"]))
+        self.new_key = Gtk.PasswordEntry(show_peek_icon=True, placeholder_text=t("menu_key_placeholder"))
+        self.new_key2 = Gtk.PasswordEntry(show_peek_icon=True, placeholder_text=t("u_key_repeat"))
+        self.new_key.connect("activate", lambda *_: self.new_key2.grab_focus())
+        self.new_key2.connect("activate", self._on_set_key)
+        new.append(self.new_key)
+        new.append(self.new_key2)
+        set_btn = Gtk.Button(label=t("u_key_set"), css_classes=["suggested-action"], halign=Gtk.Align.END)
+        set_btn.connect("clicked", self._on_set_key)
+        new.append(set_btn)
+        self.new_msg = Gtk.Label(xalign=0, wrap=True, max_width_chars=34, css_classes=["mp-menu-hint"])
+        new.append(self.new_msg)
+        self._adv_page(adv_box, "new", new)
+
+        # Unlocked: the actions
+        acts = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=2)
+        acts.append(self._item("", t("u_populate_menu"), "win.populate"))
+        acts.append(self._item("", t("u_reset_menu"), "win.reset"))
+        lock_btn = Gtk.Button(label=t("menu_lock"), halign=Gtk.Align.START, margin_start=10, margin_top=4,
+                              margin_bottom=6)
+        lock_btn.connect("clicked", lambda *_: self._lock())
+        acts.append(lock_btn)
+        self._adv_page(adv_box, "unlocked", acts)
 
         self.connect("show", lambda *_: self.sync())
 
@@ -274,5 +323,81 @@ class MenuPanel(Gtk.Popover):
 
     def _toggle_advanced(self, *_):
         open_ = not self.advanced.get_reveal_child()
+        if open_:
+            self._show_advanced()
         self.advanced.set_reveal_child(open_)
         (self.chevron.add_css_class if open_ else self.chevron.remove_css_class)("mp-open")
+        if open_:
+            focus = {"locked": self.key_entry, "new": self.new_key}.get(self.adv_page)
+            if focus:
+                GLib.idle_add(lambda: focus.grab_focus() and False)
+
+    # ── Advanced: admin key ──────────────────────────────────────────────────
+
+    def _adv_page(self, box: Gtk.Box, name: str, page: Gtk.Widget):
+        page.set_visible(False)
+        box.append(page)
+        self.adv_pages[name] = page
+
+    def _show_advanced(self):
+        if self.win.admin_unlocked:
+            page = "unlocked"
+        else:
+            page = "locked" if self.win.admin.is_set() else "new"
+        self.adv_page = page
+        for name, w in self.adv_pages.items():
+            w.set_visible(name == page)
+        self.lock_icon.set_from_icon_name("changes-allow-symbolic" if self.win.admin_unlocked
+                                          else "changes-prevent-symbolic")
+
+    def _on_unlock(self, *_):
+        key = self.key_entry.get_text().strip()
+        if not key:
+            self.key_entry.grab_focus()
+            return
+        self.unlock_btn.set_sensitive(False)
+        self.unlock_msg.set_label("")
+        admin = self.win.admin
+
+        def work():
+            ok = admin.verify(key)
+            GLib.idle_add(done, ok, admin.paused())
+
+        def done(ok, paused):
+            self.unlock_btn.set_sensitive(True)
+            if ok:
+                self.key_entry.set_text("")
+                self.win.set_admin_unlocked(True)
+                self._show_advanced()
+            else:
+                self.unlock_msg.set_label(t("menu_key_wait") if paused else t("menu_key_wrong"))
+                self.key_entry.grab_focus()
+            return False
+
+        threading.Thread(target=work, daemon=True).start()
+
+    def _on_set_key(self, *_):
+        a, b = self.new_key.get_text().strip(), self.new_key2.get_text().strip()
+        if len(a) < 8:
+            self.new_msg.set_label(t("u_key_short"))
+            return
+        if a != b:
+            self.new_msg.set_label(t("u_key_mismatch"))
+            return
+        try:
+            if self.win.admin.is_set():      # set meanwhile (by the web app): ask for it instead
+                self._show_advanced()
+                return
+            self.win.admin.set_key(a)
+        except Exception as exc:  # noqa: BLE001
+            self.new_msg.set_label(t("u_key_failed", exc))
+            return
+        self.new_key.set_text("")
+        self.new_key2.set_text("")
+        self.new_msg.set_label("")
+        self.win.set_admin_unlocked(True)
+        self._show_advanced()
+
+    def _lock(self):
+        self.win.set_admin_unlocked(False)
+        self._show_advanced()

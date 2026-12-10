@@ -165,6 +165,7 @@ class MongoHistory:
         db = self._client.get_default_database(default=database)
         self._col = db["snapshots"]
         self._col.create_index("timestamp")
+        self.admin_keys = db["admin_keys"]   # the web app's admin key hash (see adminkey)
 
     def save(self, s: astro.Snapshot, ts: datetime | None = None, dedupe: bool = True) -> bool:
         doc = snapshot_to_doc(s, ts)

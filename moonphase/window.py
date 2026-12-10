@@ -14,7 +14,7 @@ gi.require_version("Gtk", "4.0")
 gi.require_version("Adw", "1")
 from gi.repository import Adw, Gio, GLib, Gtk  # noqa: E402
 
-from . import astro, awtrix, fetchers, history, i18n, skyevents, themes, widgets  # noqa: E402
+from . import adminkey, astro, awtrix, fetchers, history, i18n, skyevents, themes, widgets  # noqa: E402
 from .i18n import plural, t  # noqa: E402
 from .config import DATA_DIR, Settings  # noqa: E402
 from .menupanel import CSS as MENU_CSS, FLYBYS, MenuPanel  # noqa: E402
@@ -266,10 +266,18 @@ class MainWindow(Adw.ApplicationWindow):
             act = Gio.SimpleAction.new(name, None)
             act.connect("activate", cb)
             self.add_action(act)
+        self.set_admin_unlocked(False)      # Populate Past and Reset History wait for the admin key
         return hb
 
+    def set_admin_unlocked(self, on: bool):
+        """Unlock (or lock again) the Advanced history actions. Unlocking lasts until Lock or
+        until Orbitly closes; the key itself is never kept."""
+        self.admin_unlocked = on
+        for name in ("populate", "reset"):
+            self.lookup_action(name).set_enabled(on)
+
     def _shortcuts_window(self) -> Gtk.ShortcutsWindow:
-        """The Keyboard Shortcuts window (main menu → Advanced, or Ctrl+?)."""
+        """The Keyboard Shortcuts window (main menu, or Ctrl+?)."""
         from xml.sax.saxutils import escape
 
         rows = (("F5 <Ctrl>r", t("cd_refresh")), ("F10", t("u_main_menu")),
@@ -575,6 +583,19 @@ class MainWindow(Adw.ApplicationWindow):
 
     def _open_history(self):
         self.store = None
+        try:
+            self._open_store()
+        finally:
+            # The admin key lives with the history store (MongoDB) or in the config folder.
+            self.admin = adminkey.AdminKeyStore(self.store)
+            try:
+                self.admin.seed_from_env()
+            except Exception as exc:  # noqa: BLE001
+                log.warning("could not store ADMIN_API_KEY's hash: %s", exc)
+            if getattr(self, "admin_unlocked", False):
+                self.set_admin_unlocked(False)
+
+    def _open_store(self):
         if not self.settings.history_enabled:
             self.hist_card.set_visible(False)
             return
@@ -644,6 +665,8 @@ class MainWindow(Adw.ApplicationWindow):
         dlg.save(self, None, done)
 
     def _populate(self, *_):
+        if not self.admin_unlocked:
+            return
         if not self.store:
             self.toast(t("u_history_disabled"))
             return
@@ -671,6 +694,8 @@ class MainWindow(Adw.ApplicationWindow):
         dlg.present()
 
     def _reset_history(self, *_):
+        if not self.admin_unlocked:
+            return
         if not self.store:
             self.toast(t("u_history_disabled"))
             return
