@@ -24,12 +24,14 @@ Other features:
 - **Units**: AU, km or miles (the header dropdown) for Solar System and Deep Space distances. Near-Earth values (the Moon, orbit altitudes, James Webb) are always in km or miles, never AU.
 - **Themes** (main menu → *Theme*): follow the desktop, or pick one of ten palettes from the web dashboard (Classic, Light, Monochrome, Mission Blue, Sky, Neon, Daylight, Indigo, Copper, Gold).
 - **Space animations** (on by default; *Preferences → Display*): now and then the moon base's rocket keeps going when it takes off, flies a random loop around the whole window and comes back to land. Sometimes a catch tower rises in the bottom-right corner instead: the rocket is caught by its arms, lowered onto the launch table, and launches from it to fly home while the tower sinks out of sight. Or Mars appears somewhere in the window: the rocket orbits it, passing behind the planet on the far side, lands on its surface, takes off again and flies home as Mars fades. The other planets, Pluto, and the James Webb, Voyager and New Horizons probes turn up the same way for an orbit and a flyby (Saturn and Uranus with their rings). Separately, now and then a spacecraft from low Earth orbit drifts across the window, drawn with its real layout and facing the way it flies: the ISS, Tiangong, Hubble, or a train of Starlink or Amazon Kuiper satellites. It flies on a layer that never takes clicks, and stays home when the moon is hidden or desktop animations are off. On the Sky Calendar's days the sky joins in: around each meteor shower's peak, meteors streak across the window from the shower's radiant (more for busy showers like the Geminids, fewer under a bright Moon); on a lunar eclipse the Earth's shadow sweeps across the animated Moon, turning it coppery red when total; and on a solar eclipse the Sun appears behind the Moon and is covered, showing the corona at totality or a ring of fire when annular.
+- **Flybys** (*Preferences → Flybys*, all on by default, as in the web dashboard's menu): switch off the animations' extras one at a time. **Planets** stops the rocket's trips to the planets, Pluto and the probes (its window tours and catch-tower visits carry on), **Satellites** the near-Earth passes (switching it off clears one in flight), and **Sky events** the meteor showers and eclipses.
 - **Night mode** (main menu, *Preferences* or <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>N</kbd>): red on black for stargazing, as in the Android app. It replaces the theme, draws the Moon in red and hides the colour emoji, so no green or blue light reaches dark-adapted eyes.
 - **Languages**: English, German, Spanish, French and Portuguese (Brazil). Orbitly follows the desktop's language (`LANGUAGE` / `LANG`), or pick one in *Preferences → Display → Language* (applies the next time it starts). Numbers and dates are written the local way. Most strings are shared with the web dashboard and the Android app.
-- **Refresh**: the button, <kbd>F5</kbd> or <kbd>Ctrl</kbd>+<kbd>R</kbd>. Calculated values update every minute. Live feeds are re-fetched every 15 minutes and at 00:01 and 12:01 UTC, as in the original. Cached results are kept (Kp for 15 minutes, James Webb for 1 hour, LEO for 6 hours).
+- **Refresh**: the button, <kbd>F5</kbd> or <kbd>Ctrl</kbd>+<kbd>R</kbd>. Calculated values update every minute. Live feeds are re-fetched every 15 minutes. Cached results are kept (Kp for 15 minutes, James Webb for 1 hour, LEO for 6 hours).
 - **Desktop notifications** for geomagnetic storms (Kp ≥ 5) and for the full moon tonight or tomorrow, at most once every 6 hours per alert.
 - **Awtrix clock push** (optional): sends the same `/api/custom` metrics as the original.
 - **Preferences** (<kbd>Ctrl</kbd>+<kbd>,</kbd>): location, history storage, retention, notifications, Awtrix.
+- **Feedback and support** (main menu): *Send feedback* opens an email to feedback@greenlarma.com in your mail app; *Support Orbitly on Ko-fi* and *Sponsor Orbitly on GitHub* open those pages in the browser.
 
 ## Accuracy
 
@@ -79,8 +81,8 @@ cd MoonPhase-uBuntu
 ### Option 3: Debian package
 
 ```bash
-packaging/build-deb.sh                                  # → dist/moonphase-ubuntu_1.6.1_all.deb
-sudo apt install ./dist/moonphase-ubuntu_1.6.1_all.deb
+packaging/build-deb.sh                                  # → dist/moonphase-ubuntu_1.10.0_all.deb
+sudo apt install ./dist/moonphase-ubuntu_1.10.0_all.deb
 moonphase-ubuntu                                        # or launch "MoonPhase" from the app grid
 ```
 
@@ -103,7 +105,7 @@ The original app's environment variables still work and take priority:
 - **MongoDB**: writes to the `snapshots` collection using the original app's field names,
   so the web app and the desktop app can share one history database. Needs `python3-pymongo`.
 
-As in the original, at most one snapshot is saved per 12-hour UTC window.
+As in the web app, history keeps one snapshot per UTC day: the first refresh after 00:00 UTC saves it (exactly 00:00 if Orbitly is open then). *Populate Past* adds one a day at 12:00 UTC, as the web app's Populate does.
 
 ## Development
 

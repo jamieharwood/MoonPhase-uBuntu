@@ -1,5 +1,6 @@
 {
  "de": {
+  "range_all": "Alle",
   "u_about": "Über Orbitly",
   "u_about_comments": "Mondphase, Entfernungen im Sonnensystem, Raumsonden sowie Daten zur Erde und zum erdnahen Orbit als native Ubuntu-App.",
   "u_added": {
@@ -82,6 +83,7 @@
   "u_updated": "Aktualisiert %1$s"
  },
  "en": {
+  "range_all": "All",
   "u_about": "About Orbitly",
   "u_about_comments": "Moon phase, solar system distances, deep-space probes, Earth and LEO data, as a native Ubuntu app.",
   "u_added": {
@@ -164,6 +166,7 @@
   "u_updated": "Updated %1$s"
  },
  "es": {
+  "range_all": "Todo",
   "u_about": "Acerca de Orbitly",
   "u_about_comments": "Fase lunar, distancias del sistema solar, sondas de espacio profundo y datos de la Tierra y la órbita baja, como app nativa de Ubuntu.",
   "u_added": {
@@ -246,6 +249,7 @@
   "u_updated": "Actualizado %1$s"
  },
  "fr": {
+  "range_all": "Tout",
   "u_about": "À propos d'Orbitly",
   "u_about_comments": "Phase de la Lune, distances du système solaire, sondes lointaines, données sur la Terre et l'orbite basse, dans une application Ubuntu native.",
   "u_added": {
@@ -328,6 +332,7 @@
   "u_updated": "Mis à jour %1$s"
  },
  "pt": {
+  "range_all": "Tudo",
   "u_about": "Sobre o Orbitly",
   "u_about_comments": "Fase da Lua, distâncias do sistema solar, sondas do espaço profundo e dados da Terra e da órbita baixa, como app nativo do Ubuntu.",
   "u_added": {

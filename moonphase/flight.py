@@ -734,11 +734,17 @@ class Schedule:
     def flown(self, home_ms: float):
         self.due_at = home_ms + self.rng.uniform(*self.gap_ms)
 
-    def next_kind(self) -> str:
-        """The next outing ("tour", "tower" or a planet), picked at random by its share."""
+    def next_kind(self, planets: bool = True) -> str:
+        """The next outing ("tour", "tower" or a planet), picked at random by its share.
+        With ``planets`` off, a planet or probe pick becomes a tour or a tower trip, in
+        their usual mix (as the web dashboard's Planets flyby switch does)."""
         r = self.rng.random()
-        for kind, share in self.shares:
+        kind = self.shares[-1][0]
+        for k, share in self.shares:
             if r < share:
-                return kind
+                kind = k
+                break
             r -= share
-        return self.shares[-1][0]
+        if not planets and kind in PLANETS:
+            kind = "tour" if self.rng.random() < 0.4 else "tower"
+        return kind

@@ -78,6 +78,8 @@ class MoonView(CairoWidget):
         self._tick_id = 0
         # Window tours
         self.tours_enabled = True
+        # The Flybys switches: planet trips, near-Earth passes and sky events (all on by default)
+        self.flybys = {"planets": True, "satellites": True, "sky": True}
         self._layer: FlightLayer | None = None
         self._viewport: Gtk.Widget | None = None
         self._schedule = flight.Schedule()
@@ -105,6 +107,14 @@ class MoonView(CairoWidget):
         self._settings.connect("notify::gtk-enable-animations", lambda *_: self._sync_ticking())
         self.connect("map", lambda *_: self._sync_ticking())
         self.connect("unmap", lambda *_: self._sync_ticking())
+
+    def set_flyby(self, key: str, on: bool):
+        """Turn one of the Flybys switches on or off. Turning Satellites off clears a pass in
+        flight; a planet trip already under way still comes home."""
+        self.flybys[key] = on
+        if key == "satellites" and not on:
+            self._end_pass()
+        self.queue_draw()
 
     def attach_flight(self, layer: "FlightLayer", viewport: Gtk.Widget):
         """Let the rocket tour ``layer`` (a see-through layer over the window). Tours only
@@ -164,14 +174,14 @@ class MoonView(CairoWidget):
 
     def solar_eclipse(self, now):
         """The Sun behind the Moon now, on the day of a solar eclipse."""
-        if not self.tours_enabled:
+        if not (self.tours_enabled and self.flybys["sky"]):
             return None
         self._sky_events()
         return skyshow.solar_eclipse(now, skyshow.eclipse_kind(self._solar)) if self._solar else None
 
     def lunar_shadow(self, now):
         """The Earth's shadow on the Moon now, on the day of a lunar eclipse."""
-        if not self.tours_enabled:
+        if not (self.tours_enabled and self.flybys["sky"]):
             return None
         self._sky_events()
         return skyshow.lunar_shadow(now, skyshow.eclipse_kind(self._lunar)) if self._lunar else None
@@ -183,7 +193,7 @@ class MoonView(CairoWidget):
         self._sky_events()
         lw, lh = self._layer.get_width(), self._layer.get_height()
         meteors, sun = [], None             # the Sun is drawn in the moon view (moonart)
-        if self.tours_enabled and self._shower:
+        if self.tours_enabled and self.flybys["sky"] and self._shower:
             event, per_minute = self._shower
             if self._meteors is None or self._meteors.key != event.key:
                 self._meteors = skyshow.MeteorStream(event.key, per_minute)
@@ -225,7 +235,7 @@ class MoonView(CairoWidget):
         if start is None or seen is None or not (0 <= seen[0] <= vw and 0 <= seen[1] <= vh) \
                 or lw < 4 * ship or lh < 4 * ship:
             return  # the moon is scrolled out of sight or the window is too small: try next loop
-        kind = self.force_kind or self._schedule.next_kind()
+        kind = self.force_kind or self._schedule.next_kind(planets=self.flybys["planets"])
         self.force_kind = None
         if kind == "tower" and lw >= 10 * ship and lh >= 7 * ship:
             self._tour = flight.TowerTrip(start, lw, lh, flight.tower_for(lw, lh, ship))
@@ -251,7 +261,8 @@ class MoonView(CairoWidget):
                                         PALETTE["night"])
             return
         self._pass_ms += min(now - prev, 100)
-        if not ((self.tours_enabled and self._pass_schedule.due(self._pass_ms)) or self.force_craft):
+        if not ((self.tours_enabled and self.flybys["satellites"] and self._pass_schedule.due(self._pass_ms))
+                or self.force_craft):
             return
         lw, lh = self._layer.get_width(), self._layer.get_height()
         ship = moonart.ship_height(self.get_width(), self.get_height())

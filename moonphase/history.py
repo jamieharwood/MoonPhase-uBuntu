@@ -7,7 +7,8 @@ Two interchangeable back ends:
   MoonPhase web app, so both apps can share one history.  Needs ``pymongo``
   (``sudo apt install python3-pymongo``).
 
-As in the original, at most one snapshot is stored per 12-hour UTC window.
+As in the web app, history holds at most one snapshot per UTC day: the first refresh after
+00:00 UTC saves it (Populate Past uses 12:00 UTC, like the web's Populate).
 """
 
 from __future__ import annotations
@@ -66,10 +67,10 @@ METRIC_KEYS = [m[0] for m in METRICS]
 MAX_POINTS = 500
 
 
-def half_day_window(ts: datetime) -> tuple[datetime, datetime]:
-    ts = ts.astimezone(timezone.utc)
-    start = ts.replace(hour=0 if ts.hour < 12 else 12, minute=0, second=0, microsecond=0)
-    return start, start + timedelta(hours=12)
+def day_window(ts: datetime) -> tuple[datetime, datetime]:
+    """The UTC day ``ts`` falls in: history keeps one snapshot per window."""
+    start = ts.astimezone(timezone.utc).replace(hour=0, minute=0, second=0, microsecond=0)
+    return start, start + timedelta(days=1)
 
 
 def snapshot_to_doc(s: astro.Snapshot, ts: datetime | None = None) -> dict:
@@ -104,7 +105,7 @@ class SqliteHistory:
 
     def save(self, s: astro.Snapshot, ts: datetime | None = None, dedupe: bool = True) -> bool:
         doc = snapshot_to_doc(s, ts)
-        start, end = half_day_window(doc["timestamp"])
+        start, end = day_window(doc["timestamp"])
         with self._lock:
             if dedupe:
                 row = self._db.execute(
@@ -168,7 +169,7 @@ class MongoHistory:
     def save(self, s: astro.Snapshot, ts: datetime | None = None, dedupe: bool = True) -> bool:
         doc = snapshot_to_doc(s, ts)
         if dedupe:
-            start, end = half_day_window(doc["timestamp"])
+            start, end = day_window(doc["timestamp"])
             if self._col.find_one({"timestamp": {"$gte": start, "$lt": end}}, {"_id": 1}):
                 return False
         self._col.insert_one(doc)
@@ -197,20 +198,18 @@ class MongoHistory:
 
 
 def backfill(store, days: int, latitude: float, longitude: float) -> int:
-    """Populate past snapshots (00:01 and 12:01 UTC) with deterministic values.
-    LEO and aurora values cannot be reconstructed, so they are stored as 0."""
+    """Populate past snapshots (one a day at 12:00 UTC, as the web app's Populate does) with
+    deterministic values. LEO and aurora values cannot be reconstructed, so they are stored as 0."""
     days = max(1, min(365, days))
     now = datetime.now(timezone.utc)
     added = 0
     for d in range(days, 0, -1):
-        day = (now - timedelta(days=d)).replace(minute=1, second=0, microsecond=0)
-        for hour in (0, 12):
-            ts = day.replace(hour=hour)
-            s = astro.compute(ts, latitude, longitude)
-            for k in ("issAltitudeKm", "tiangongAltitudeKm", "hubbleAltitudeKm", "auroraKpIndex",
-                      "starlinkSatelliteCount", "kuiperSatelliteCount", "totalSatellitesInOrbit",
-                      "issCrew", "totalPeopleInSpace"):
-                setattr(s, k, 0)
-            if store.save(s, ts, dedupe=True):
-                added += 1
+        ts = (now - timedelta(days=d)).replace(hour=12, minute=0, second=0, microsecond=0)
+        s = astro.compute(ts, latitude, longitude)
+        for k in ("issAltitudeKm", "tiangongAltitudeKm", "hubbleAltitudeKm", "auroraKpIndex",
+                  "starlinkSatelliteCount", "kuiperSatelliteCount", "totalSatellitesInOrbit",
+                  "issCrew", "totalPeopleInSpace"):
+            setattr(s, k, 0)
+        if store.save(s, ts, dedupe=True):
+            added += 1
     return added

@@ -12,7 +12,7 @@ import gi
 
 gi.require_version("Gtk", "4.0")
 gi.require_version("Adw", "1")
-from gi.repository import Adw, Gio, GLib, Gtk  # noqa: E402
+from gi.repository import Adw, Gio, GLib, GObject, Gtk  # noqa: E402
 
 from . import astro, awtrix, fetchers, history, i18n, skyevents, themes, widgets  # noqa: E402
 from .i18n import plural, t  # noqa: E402
@@ -23,6 +23,11 @@ log = logging.getLogger(__name__)
 
 UNITS = [("au", "AU"), ("km", "km"), ("mi", "mi")]
 RANGES = [7, 14, 30, 90, 365, None]     # days of history in the chart; None = all
+FLYBYS = ("planets", "satellites", "sky")   # the Flybys switches, as on the web dashboard
+# The main menu's links, the same as the web dashboard's
+FEEDBACK_URI = "mailto:feedback@greenlarma.com?subject=Orbitly%20feedback"
+KOFI_URI = "https://ko-fi.com/F1F24JHIW"
+SPONSOR_URI = "https://github.com/sponsors/jamieharwood"
 
 CSS = b"""
 .mp-card { padding: 14px 16px; }
@@ -213,6 +218,8 @@ class MainWindow(Adw.ApplicationWindow):
         self.set_content(overlay)
         self.moon_view.attach_flight(self.flight_layer, scroller)
         self.moon_view.tours_enabled = self.settings.rocket_tours
+        for key in FLYBYS:
+            self.moon_view.flybys[key] = getattr(self.settings, "flyby_" + key)
 
         self._apply_theme(self.settings.theme)
         Adw.StyleManager.get_default().connect("notify::dark", self._sync_moon_palette)
@@ -251,8 +258,15 @@ class MainWindow(Adw.ApplicationWindow):
         hist.append(t("u_export_menu"), "win.export")
         hist.append(t("u_reset_menu"), "win.reset")
         menu.append_section(None, hist)
-        menu.append(t("u_shortcuts"), "win.show-help-overlay")
-        menu.append(t("u_about"), "app.about")
+        links = Gio.Menu()
+        links.append(t("menu_feedback"), "win.feedback")
+        links.append(t("w_support_kofi"), "win.kofi")
+        links.append(t("w_sponsor_github"), "win.sponsor")
+        menu.append_section(None, links)
+        help_ = Gio.Menu()
+        help_.append(t("u_shortcuts"), "win.show-help-overlay")
+        help_.append(t("u_about"), "app.about")
+        menu.append_section(None, help_)
         mb = Gtk.MenuButton(icon_name="open-menu-symbolic", menu_model=menu, tooltip_text=t("u_main_menu"))
         hb.pack_end(mb)
         hb.pack_end(self.units_dd)
@@ -272,7 +286,10 @@ class MainWindow(Adw.ApplicationWindow):
 
         for name, cb in (("preferences", self._show_prefs), ("populate", self._populate),
                          ("export", self._export_csv), ("reset", self._reset_history),
-                         ("refresh", lambda *_: self.refresh(force=True))):
+                         ("refresh", lambda *_: self.refresh(force=True)),
+                         ("feedback", lambda *_: self._open_uri(FEEDBACK_URI)),
+                         ("kofi", lambda *_: self._open_uri(KOFI_URI)),
+                         ("sponsor", lambda *_: self._open_uri(SPONSOR_URI))):
             act = Gio.SimpleAction.new(name, None)
             act.connect("activate", cb)
             self.add_action(act)
@@ -455,9 +472,10 @@ class MainWindow(Adw.ApplicationWindow):
         if not self._busy:
             self._recompute_local()
             now = datetime.now(timezone.utc)
-            # Live fetch twice a day at 00:01 / 12:01 UTC, like the original cron,
-            # and also whenever the cached Kp value has expired.
-            if (now.hour in (0, 12) and now.minute == 1) or now.minute % 15 == 0:
+            # Live fetch every 15 minutes (as the cached Kp value expires), which includes
+            # 00:00 UTC, the web app's daily run: the first refresh of each UTC day is the
+            # one saved to history (see history.day_window).
+            if now.minute % 15 == 0:
                 self.refresh()
         return GLib.SOURCE_CONTINUE
 
@@ -800,6 +818,22 @@ class MainWindow(Adw.ApplicationWindow):
         display.add(lang)
         page.add(display)
 
+        # Flybys: which of the animated moon's extras run (the web dashboard's menu switches).
+        # They only matter while space animations are on.
+        fly = Adw.PreferencesGroup(title=t("menu_flybys"))
+        for key in FLYBYS:
+            row = Adw.SwitchRow(title=t("menu_" + key), subtitle=t(f"menu_{key}_hint"),
+                                active=getattr(s, "flyby_" + key))
+
+            def on_flyby(row, _p, key=key):
+                setattr(s, "flyby_" + key, row.get_active())
+                self.moon_view.set_flyby(key, row.get_active())
+                s.save()
+            row.connect("notify::active", on_flyby)
+            tours.bind_property("active", row, "sensitive", GObject.BindingFlags.SYNC_CREATE)
+            fly.add(row)
+        page.add(fly)
+
         loc = Adw.PreferencesGroup(title=t("u_location"), description=t("u_location_sub"))
         lat = Adw.SpinRow.new_with_range(-90, 90, 0.0001)
         lat.set_title(t("u_latitude"))
@@ -856,6 +890,17 @@ class MainWindow(Adw.ApplicationWindow):
 
         win.connect("close-request", on_close)
         win.present()
+
+    def _open_uri(self, uri: str):
+        """Open a link in the browser, or a mailto: link in the mail app."""
+        Gtk.UriLauncher.new(uri).launch(self, None, self._on_uri_opened)
+
+    def _on_uri_opened(self, launcher, result):
+        try:
+            launcher.launch_finish(result)
+        except GLib.Error as err:
+            log.warning("Could not open %s: %s", launcher.get_uri(), err.message)
+            self.toast(launcher.get_uri())
 
     def toast(self, msg: str):
         self.toasts.add_toast(Adw.Toast(title=msg, timeout=3))
