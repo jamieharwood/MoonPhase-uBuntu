@@ -34,6 +34,9 @@ class Settings:
     theme: str = "system"                 # system or a key from themes.THEMES
     night_mode: bool = False              # red night-vision palette; overrides the theme
     rocket_tours: bool = True             # the rocket now and then flies around the window
+    flyby_planets: bool = True            # its trips to the planets, Pluto and the probes
+    flyby_satellites: bool = True         # near-Earth spacecraft passing across the window
+    flyby_sky: bool = True                # meteor showers and eclipses on their days
     language: str = "system"              # system or a code from i18n.LANGUAGES
     history_enabled: bool = True
     history_backend: str = "sqlite"       # sqlite | mongodb

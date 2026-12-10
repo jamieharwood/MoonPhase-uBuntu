@@ -14,15 +14,19 @@ gi.require_version("Gtk", "4.0")
 gi.require_version("Adw", "1")
 from gi.repository import Adw, Gio, GLib, Gtk  # noqa: E402
 
-from . import astro, awtrix, fetchers, history, i18n, skyevents, themes, widgets  # noqa: E402
+from . import adminkey, astro, awtrix, fetchers, history, i18n, skyevents, themes, widgets  # noqa: E402
 from .i18n import plural, t  # noqa: E402
 from .config import DATA_DIR, Settings  # noqa: E402
+from .menupanel import CSS as MENU_CSS, FLYBYS, MenuPanel  # noqa: E402
 from .widgets import HistoryChart, MoonView, PhaseIcon  # noqa: E402
 
 log = logging.getLogger(__name__)
 
-UNITS = [("au", "AU"), ("km", "km"), ("mi", "mi")]
 RANGES = [7, 14, 30, 90, 365, None]     # days of history in the chart; None = all
+# The main menu's links, the same as the web dashboard's
+FEEDBACK_URI = "mailto:feedback@greenlarma.com?subject=Orbitly%20feedback"
+KOFI_URI = "https://ko-fi.com/F1F24JHIW"
+SPONSOR_URI = "https://github.com/sponsors/jamieharwood"
 
 CSS = b"""
 .mp-card { padding: 14px 16px; }
@@ -191,7 +195,7 @@ class MainWindow(Adw.ApplicationWindow):
         self._notified: dict[str, float] = {}
 
         provider = Gtk.CssProvider()
-        provider.load_from_data(CSS)
+        provider.load_from_data(CSS + MENU_CSS.encode())
         Gtk.StyleContext.add_provider_for_display(self.get_display(), provider,
                                                   Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION)
         # Theme palette, above the base styles so it can recolour them.
@@ -213,6 +217,8 @@ class MainWindow(Adw.ApplicationWindow):
         self.set_content(overlay)
         self.moon_view.attach_flight(self.flight_layer, scroller)
         self.moon_view.tours_enabled = self.settings.rocket_tours
+        for key in FLYBYS:
+            self.moon_view.flybys[key] = getattr(self.settings, "flyby_" + key)
 
         self._apply_theme(self.settings.theme)
         Adw.StyleManager.get_default().connect("notify::dark", self._sync_moon_palette)
@@ -231,31 +237,12 @@ class MainWindow(Adw.ApplicationWindow):
         self.spinner = Gtk.Spinner()
         hb.pack_start(self.spinner)
 
-        self.units_dd = Gtk.DropDown.new_from_strings([u[1] for u in UNITS])
-        self.units_dd.set_tooltip_text(t("w_units_title"))
-        self.units_dd.set_selected([u[0] for u in UNITS].index(self.settings.units)
-                                   if self.settings.units in dict(UNITS) else 0)
-        self.units_dd.connect("notify::selected", self._on_units)
-
-        menu = Gio.Menu()
-        theme_menu = Gio.Menu()
-        for key, label in themes.CHOICES:
-            item = Gio.MenuItem.new(t("u_theme_system") if key == themes.SYSTEM else t("theme_" + key), None)
-            item.set_action_and_target_value("win.theme", GLib.Variant.new_string(key))
-            theme_menu.append_item(item)
-        menu.append(t("u_night_mode_menu"), "win.night")
-        menu.append_submenu(t("theme_title"), theme_menu)
-        menu.append(t("u_preferences"), "win.preferences")
-        hist = Gio.Menu()
-        hist.append(t("u_populate_menu"), "win.populate")
-        hist.append(t("u_export_menu"), "win.export")
-        hist.append(t("u_reset_menu"), "win.reset")
-        menu.append_section(None, hist)
-        menu.append(t("u_shortcuts"), "win.show-help-overlay")
-        menu.append(t("u_about"), "app.about")
-        mb = Gtk.MenuButton(icon_name="open-menu-symbolic", menu_model=menu, tooltip_text=t("u_main_menu"))
+        # The main menu: a panel laid out like the web dashboard's (see menupanel)
+        self.menu_panel = MenuPanel(self)
+        mb = Gtk.MenuButton(icon_name="open-menu-symbolic", popover=self.menu_panel,
+                            tooltip_text=t("u_main_menu"), primary=True)
         hb.pack_end(mb)
-        hb.pack_end(self.units_dd)
+        self.set_help_overlay(self._shortcuts_window())
         self.status_lbl = Gtk.Label(css_classes=["dim-label", "caption"])
         hb.pack_end(self.status_lbl)
 
@@ -272,11 +259,38 @@ class MainWindow(Adw.ApplicationWindow):
 
         for name, cb in (("preferences", self._show_prefs), ("populate", self._populate),
                          ("export", self._export_csv), ("reset", self._reset_history),
-                         ("refresh", lambda *_: self.refresh(force=True))):
+                         ("refresh", lambda *_: self.refresh(force=True)),
+                         ("feedback", lambda *_: self._open_uri(FEEDBACK_URI)),
+                         ("kofi", lambda *_: self._open_uri(KOFI_URI)),
+                         ("sponsor", lambda *_: self._open_uri(SPONSOR_URI))):
             act = Gio.SimpleAction.new(name, None)
             act.connect("activate", cb)
             self.add_action(act)
+        self.set_admin_unlocked(False)      # Populate Past and Reset History wait for the admin key
         return hb
+
+    def set_admin_unlocked(self, on: bool):
+        """Unlock (or lock again) the Advanced history actions. Unlocking lasts until Lock or
+        until Orbitly closes; the key itself is never kept."""
+        self.admin_unlocked = on
+        for name in ("populate", "reset"):
+            self.lookup_action(name).set_enabled(on)
+
+    def _shortcuts_window(self) -> Gtk.ShortcutsWindow:
+        """The Keyboard Shortcuts window (main menu, or Ctrl+?)."""
+        from xml.sax.saxutils import escape
+
+        rows = (("F5 <Ctrl>r", t("cd_refresh")), ("F10", t("u_main_menu")),
+                ("<Ctrl>comma", t("u_preferences")), ("<Ctrl><Shift>n", t("u_night_mode")),
+                ("<Ctrl>question", t("u_shortcuts")), ("<Ctrl>q", t("u_quit")))
+        items = "".join(
+            f'<child><object class="GtkShortcutsShortcut"><property name="accelerator">{escape(accel)}</property>'
+            f'<property name="title">{escape(title)}</property></object></child>'
+            for accel, title in rows)
+        ui = ('<interface><object class="GtkShortcutsWindow" id="w"><property name="modal">1</property>'
+              '<child><object class="GtkShortcutsSection"><child><object class="GtkShortcutsGroup">'
+              f'{items}</object></child></object></child></object></interface>')
+        return Gtk.Builder.new_from_string(ui, -1).get_object("w")
 
     # ── Cards ────────────────────────────────────────────────────────────────
 
@@ -455,9 +469,10 @@ class MainWindow(Adw.ApplicationWindow):
         if not self._busy:
             self._recompute_local()
             now = datetime.now(timezone.utc)
-            # Live fetch twice a day at 00:01 / 12:01 UTC, like the original cron,
-            # and also whenever the cached Kp value has expired.
-            if (now.hour in (0, 12) and now.minute == 1) or now.minute % 15 == 0:
+            # Live fetch every 15 minutes (as the cached Kp value expires), which includes
+            # 00:00 UTC, the web app's daily run: the first refresh of each UTC day is the
+            # one saved to history (see history.day_window).
+            if now.minute % 15 == 0:
                 self.refresh()
         return GLib.SOURCE_CONTINUE
 
@@ -568,6 +583,19 @@ class MainWindow(Adw.ApplicationWindow):
 
     def _open_history(self):
         self.store = None
+        try:
+            self._open_store()
+        finally:
+            # The admin key lives with the history store (MongoDB) or in the config folder.
+            self.admin = adminkey.AdminKeyStore(self.store)
+            try:
+                self.admin.seed_from_env()
+            except Exception as exc:  # noqa: BLE001
+                log.warning("could not store ADMIN_API_KEY's hash: %s", exc)
+            if getattr(self, "admin_unlocked", False):
+                self.set_admin_unlocked(False)
+
+    def _open_store(self):
         if not self.settings.history_enabled:
             self.hist_card.set_visible(False)
             return
@@ -637,6 +665,8 @@ class MainWindow(Adw.ApplicationWindow):
         dlg.save(self, None, done)
 
     def _populate(self, *_):
+        if not self.admin_unlocked:
+            return
         if not self.store:
             self.toast(t("u_history_disabled"))
             return
@@ -664,6 +694,8 @@ class MainWindow(Adw.ApplicationWindow):
         dlg.present()
 
     def _reset_history(self, *_):
+        if not self.admin_unlocked:
+            return
         if not self.store:
             self.toast(t("u_history_disabled"))
             return
@@ -705,10 +737,16 @@ class MainWindow(Adw.ApplicationWindow):
 
     # ── Settings ─────────────────────────────────────────────────────────────
 
-    def _on_units(self, dd, _p):
-        self.settings.units = UNITS[dd.get_selected()][0]
+    def set_units(self, key: str):
+        self.settings.units = key
         self.settings.save()
         self._render()
+
+    def set_flyby(self, key: str, on: bool):
+        """One of the Flybys switches: planet trips, satellite passes or sky events."""
+        setattr(self.settings, "flyby_" + key, on)
+        self.moon_view.set_flyby(key, on)
+        self.settings.save()
 
     def _on_theme(self, action, value):
         action.set_state(value)
@@ -800,6 +838,7 @@ class MainWindow(Adw.ApplicationWindow):
         display.add(lang)
         page.add(display)
 
+
         loc = Adw.PreferencesGroup(title=t("u_location"), description=t("u_location_sub"))
         lat = Adw.SpinRow.new_with_range(-90, 90, 0.0001)
         lat.set_title(t("u_latitude"))
@@ -856,6 +895,17 @@ class MainWindow(Adw.ApplicationWindow):
 
         win.connect("close-request", on_close)
         win.present()
+
+    def _open_uri(self, uri: str):
+        """Open a link in the browser, or a mailto: link in the mail app."""
+        Gtk.UriLauncher.new(uri).launch(self, None, self._on_uri_opened)
+
+    def _on_uri_opened(self, launcher, result):
+        try:
+            launcher.launch_finish(result)
+        except GLib.Error as err:
+            log.warning("Could not open %s: %s", launcher.get_uri(), err.message)
+            self.toast(launcher.get_uri())
 
     def toast(self, msg: str):
         self.toasts.add_toast(Adw.Toast(title=msg, timeout=3))

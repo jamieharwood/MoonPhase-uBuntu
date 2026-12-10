@@ -205,6 +205,19 @@ class TowerTrips(unittest.TestCase):
         self.assertEqual(t.pose(held, live_end=live), t.pose(held))     # never pulled off the tower
 
 
+class Schedules(unittest.TestCase):
+    def test_planets_off_keeps_tours_and_tower_trips(self):
+        sched = flight.Schedule(rng=random.Random(7))
+        kinds = [sched.next_kind(planets=False) for _ in range(2000)]
+        self.assertEqual(set(kinds), {"tour", "tower"})
+        self.assertAlmostEqual(kinds.count("tour") / len(kinds), 0.41, delta=0.05)
+
+    def test_planets_on_visits_planets(self):
+        sched = flight.Schedule(rng=random.Random(7))
+        kinds = {sched.next_kind() for _ in range(2000)}
+        self.assertTrue(kinds & set(flight.PLANETS))
+
+
 class MarsTrips(unittest.TestCase):
     SHIP = 33
 

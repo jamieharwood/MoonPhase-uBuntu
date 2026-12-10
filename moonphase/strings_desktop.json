@@ -1,5 +1,6 @@
 {
  "de": {
+  "range_all": "Alle",
   "u_about": "Über Orbitly",
   "u_about_comments": "Mondphase, Entfernungen im Sonnensystem, Raumsonden sowie Daten zur Erde und zum erdnahen Orbit als native Ubuntu-App.",
   "u_added": {
@@ -33,6 +34,12 @@
   "u_history_store_unavailable": "Verlaufsspeicher nicht verfügbar – Einstellungen prüfen",
   "u_history_unavailable": "Verlauf nicht verfügbar: %1$s",
   "u_integrations": "Integrationen",
+  "u_key_failed": "Der Schlüssel konnte nicht gespeichert werden: %1$s",
+  "u_key_mismatch": "Die beiden Schlüssel stimmen nicht überein.",
+  "u_key_new_hint": "Es ist noch kein Admin-Schlüssel eingerichtet. Lege einen fest, um die Verlaufsaktionen (Auffüllen und Löschen) zu schützen.",
+  "u_key_repeat": "Schlüssel wiederholen",
+  "u_key_set": "Schlüssel festlegen",
+  "u_key_short": "Mindestens 8 Zeichen verwenden.",
   "u_language_restart": "Orbitly neu starten, um die Sprache zu ändern",
   "u_language_sub": "Wird beim nächsten Start von Orbitly wirksam",
   "u_language_system": "Systemstandard",
@@ -64,6 +71,7 @@
   "u_populate_menu": "Vergangenheit auffüllen…",
   "u_populate_title": "Vergangenheit auffüllen",
   "u_preferences": "Einstellungen",
+  "u_quit": "Beenden",
   "u_refresh_tip": "Jetzt aktualisieren (F5)",
   "u_reset_body": "Dadurch werden alle in %1$s gespeicherten Snapshots endgültig gelöscht.",
   "u_reset_menu": "Verlauf zurücksetzen…",
@@ -82,6 +90,7 @@
   "u_updated": "Aktualisiert %1$s"
  },
  "en": {
+  "range_all": "All",
   "u_about": "About Orbitly",
   "u_about_comments": "Moon phase, solar system distances, deep-space probes, Earth and LEO data, as a native Ubuntu app.",
   "u_added": {
@@ -115,6 +124,12 @@
   "u_history_store_unavailable": "History store unavailable — check Preferences",
   "u_history_unavailable": "History unavailable: %1$s",
   "u_integrations": "Integrations",
+  "u_key_failed": "Couldn't save the key: %1$s",
+  "u_key_mismatch": "The two keys don't match.",
+  "u_key_new_hint": "No admin key is set up yet. Choose one to protect the history actions (filling in and deleting history).",
+  "u_key_repeat": "Repeat the key",
+  "u_key_set": "Set key",
+  "u_key_short": "Use at least 8 characters.",
   "u_language_restart": "Restart Orbitly to change the language",
   "u_language_sub": "Takes effect the next time Orbitly starts",
   "u_language_system": "System default",
@@ -146,6 +161,7 @@
   "u_populate_menu": "Populate Past…",
   "u_populate_title": "Populate Past",
   "u_preferences": "Preferences",
+  "u_quit": "Quit",
   "u_refresh_tip": "Refresh now (F5)",
   "u_reset_body": "This permanently deletes every stored snapshot in %1$s.",
   "u_reset_menu": "Reset History…",
@@ -164,6 +180,7 @@
   "u_updated": "Updated %1$s"
  },
  "es": {
+  "range_all": "Todo",
   "u_about": "Acerca de Orbitly",
   "u_about_comments": "Fase lunar, distancias del sistema solar, sondas de espacio profundo y datos de la Tierra y la órbita baja, como app nativa de Ubuntu.",
   "u_added": {
@@ -197,6 +214,12 @@
   "u_history_store_unavailable": "Almacén del historial no disponible: revisa las preferencias",
   "u_history_unavailable": "Historial no disponible: %1$s",
   "u_integrations": "Integraciones",
+  "u_key_failed": "No se pudo guardar la clave: %1$s",
+  "u_key_mismatch": "Las dos claves no coinciden.",
+  "u_key_new_hint": "Aún no hay ninguna clave de administrador. Elige una para proteger las acciones del historial (rellenarlo y borrarlo).",
+  "u_key_repeat": "Repite la clave",
+  "u_key_set": "Guardar clave",
+  "u_key_short": "Usa al menos 8 caracteres.",
   "u_language_restart": "Reinicia Orbitly para cambiar el idioma",
   "u_language_sub": "Se aplica la próxima vez que se abra Orbitly",
   "u_language_system": "Predeterminado del sistema",
@@ -228,6 +251,7 @@
   "u_populate_menu": "Rellenar el pasado…",
   "u_populate_title": "Rellenar el pasado",
   "u_preferences": "Preferencias",
+  "u_quit": "Salir",
   "u_refresh_tip": "Actualizar ahora (F5)",
   "u_reset_body": "Esto borra para siempre todas las instantáneas guardadas en %1$s.",
   "u_reset_menu": "Restablecer el historial…",
@@ -246,6 +270,7 @@
   "u_updated": "Actualizado %1$s"
  },
  "fr": {
+  "range_all": "Tout",
   "u_about": "À propos d'Orbitly",
   "u_about_comments": "Phase de la Lune, distances du système solaire, sondes lointaines, données sur la Terre et l'orbite basse, dans une application Ubuntu native.",
   "u_added": {
@@ -279,6 +304,12 @@
   "u_history_store_unavailable": "Stockage de l'historique indisponible — vérifiez les préférences",
   "u_history_unavailable": "Historique indisponible : %1$s",
   "u_integrations": "Intégrations",
+  "u_key_failed": "Impossible d'enregistrer la clé : %1$s",
+  "u_key_mismatch": "Les deux clés ne correspondent pas.",
+  "u_key_new_hint": "Aucune clé d'administration n'est encore définie. Choisissez-en une pour protéger les actions sur l'historique (le remplir et l'effacer).",
+  "u_key_repeat": "Répétez la clé",
+  "u_key_set": "Définir la clé",
+  "u_key_short": "Utilisez au moins 8 caractères.",
   "u_language_restart": "Redémarrez Orbitly pour changer de langue",
   "u_language_sub": "S'applique au prochain démarrage d'Orbitly",
   "u_language_system": "Langue du système",
@@ -310,6 +341,7 @@
   "u_populate_menu": "Remplir le passé…",
   "u_populate_title": "Remplir le passé",
   "u_preferences": "Préférences",
+  "u_quit": "Quitter",
   "u_refresh_tip": "Actualiser maintenant (F5)",
   "u_reset_body": "Cela supprime définitivement tous les instantanés enregistrés dans %1$s.",
   "u_reset_menu": "Réinitialiser l'historique…",
@@ -328,6 +360,7 @@
   "u_updated": "Mis à jour %1$s"
  },
  "pt": {
+  "range_all": "Tudo",
   "u_about": "Sobre o Orbitly",
   "u_about_comments": "Fase da Lua, distâncias do sistema solar, sondas do espaço profundo e dados da Terra e da órbita baixa, como app nativo do Ubuntu.",
   "u_added": {
@@ -361,6 +394,12 @@
   "u_history_store_unavailable": "Armazenamento do histórico indisponível — verifique as preferências",
   "u_history_unavailable": "Histórico indisponível: %1$s",
   "u_integrations": "Integrações",
+  "u_key_failed": "Não foi possível guardar a chave: %1$s",
+  "u_key_mismatch": "As duas chaves não coincidem.",
+  "u_key_new_hint": "Ainda não há nenhuma chave de administrador. Escolha uma para proteger as ações do histórico (preenchê-lo e apagá-lo).",
+  "u_key_repeat": "Repita a chave",
+  "u_key_set": "Definir chave",
+  "u_key_short": "Use pelo menos 8 caracteres.",
   "u_language_restart": "Reinicie o Orbitly para mudar o idioma",
   "u_language_sub": "Vale a partir da próxima vez que o Orbitly abrir",
   "u_language_system": "Padrão do sistema",
@@ -392,6 +431,7 @@
   "u_populate_menu": "Preencher o passado…",
   "u_populate_title": "Preencher o passado",
   "u_preferences": "Preferências",
+  "u_quit": "Sair",
   "u_refresh_tip": "Atualizar agora (F5)",
   "u_reset_body": "Isso exclui permanentemente todos os registros salvos em %1$s.",
   "u_reset_menu": "Redefinir o histórico…",

@@ -16,6 +16,20 @@
   <url type="homepage">https://github.com/jamieharwood/MoonPhase-uBuntu</url>
   <content_rating type="oars-1.1"/>
   <releases>
+    <release version="1.10.0" date="2026-12-10">
+      <description>
+        <p>From the web dashboard:</p>
+        <ul>
+          <li>A new main menu laid out like the web dashboard's: theme swatches, night mode, distance units, language, flybys and notifications in one panel</li>
+          <li>Flybys switches: turn the rocket's trips to the planets and probes, the satellite passes, or the meteor showers and eclipses off on their own</li>
+          <li>Send feedback, Support Orbitly on Ko-fi and Sponsor Orbitly on GitHub in the main menu</li>
+          <li>The Keyboard Shortcuts window opens again</li>
+          <li>The About window shows the Orbitly icon again in the snap</li>
+          <li>Populate Past and Reset History sit in an Advanced section locked by an admin key, stored only as a salted hash (shared with the web app when history is in MongoDB)</li>
+          <li>History keeps one snapshot per UTC day, like the web app: the first refresh after 00:00 UTC, and 12:00 UTC for Populate Past</li>
+        </ul>
+      </description>
+    </release>
     <release version="1.9.1" date="2026-12-03">
       <description>
         <p>The solar eclipse's corona now fades out inside the Moon panel instead of being cut off at its edges, with finer streamers.</p>
