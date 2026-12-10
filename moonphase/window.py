@@ -12,18 +12,17 @@ import gi
 
 gi.require_version("Gtk", "4.0")
 gi.require_version("Adw", "1")
-from gi.repository import Adw, Gio, GLib, GObject, Gtk  # noqa: E402
+from gi.repository import Adw, Gio, GLib, Gtk  # noqa: E402
 
 from . import astro, awtrix, fetchers, history, i18n, skyevents, themes, widgets  # noqa: E402
 from .i18n import plural, t  # noqa: E402
 from .config import DATA_DIR, Settings  # noqa: E402
+from .menupanel import CSS as MENU_CSS, FLYBYS, MenuPanel  # noqa: E402
 from .widgets import HistoryChart, MoonView, PhaseIcon  # noqa: E402
 
 log = logging.getLogger(__name__)
 
-UNITS = [("au", "AU"), ("km", "km"), ("mi", "mi")]
 RANGES = [7, 14, 30, 90, 365, None]     # days of history in the chart; None = all
-FLYBYS = ("planets", "satellites", "sky")   # the Flybys switches, as on the web dashboard
 # The main menu's links, the same as the web dashboard's
 FEEDBACK_URI = "mailto:feedback@greenlarma.com?subject=Orbitly%20feedback"
 KOFI_URI = "https://ko-fi.com/F1F24JHIW"
@@ -196,7 +195,7 @@ class MainWindow(Adw.ApplicationWindow):
         self._notified: dict[str, float] = {}
 
         provider = Gtk.CssProvider()
-        provider.load_from_data(CSS)
+        provider.load_from_data(CSS + MENU_CSS.encode())
         Gtk.StyleContext.add_provider_for_display(self.get_display(), provider,
                                                   Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION)
         # Theme palette, above the base styles so it can recolour them.
@@ -238,38 +237,12 @@ class MainWindow(Adw.ApplicationWindow):
         self.spinner = Gtk.Spinner()
         hb.pack_start(self.spinner)
 
-        self.units_dd = Gtk.DropDown.new_from_strings([u[1] for u in UNITS])
-        self.units_dd.set_tooltip_text(t("w_units_title"))
-        self.units_dd.set_selected([u[0] for u in UNITS].index(self.settings.units)
-                                   if self.settings.units in dict(UNITS) else 0)
-        self.units_dd.connect("notify::selected", self._on_units)
-
-        menu = Gio.Menu()
-        theme_menu = Gio.Menu()
-        for key, label in themes.CHOICES:
-            item = Gio.MenuItem.new(t("u_theme_system") if key == themes.SYSTEM else t("theme_" + key), None)
-            item.set_action_and_target_value("win.theme", GLib.Variant.new_string(key))
-            theme_menu.append_item(item)
-        menu.append(t("u_night_mode_menu"), "win.night")
-        menu.append_submenu(t("theme_title"), theme_menu)
-        menu.append(t("u_preferences"), "win.preferences")
-        hist = Gio.Menu()
-        hist.append(t("u_populate_menu"), "win.populate")
-        hist.append(t("u_export_menu"), "win.export")
-        hist.append(t("u_reset_menu"), "win.reset")
-        menu.append_section(None, hist)
-        links = Gio.Menu()
-        links.append(t("menu_feedback"), "win.feedback")
-        links.append(t("w_support_kofi"), "win.kofi")
-        links.append(t("w_sponsor_github"), "win.sponsor")
-        menu.append_section(None, links)
-        help_ = Gio.Menu()
-        help_.append(t("u_shortcuts"), "win.show-help-overlay")
-        help_.append(t("u_about"), "app.about")
-        menu.append_section(None, help_)
-        mb = Gtk.MenuButton(icon_name="open-menu-symbolic", menu_model=menu, tooltip_text=t("u_main_menu"))
+        # The main menu: a panel laid out like the web dashboard's (see menupanel)
+        self.menu_panel = MenuPanel(self)
+        mb = Gtk.MenuButton(icon_name="open-menu-symbolic", popover=self.menu_panel,
+                            tooltip_text=t("u_main_menu"), primary=True)
         hb.pack_end(mb)
-        hb.pack_end(self.units_dd)
+        self.set_help_overlay(self._shortcuts_window())
         self.status_lbl = Gtk.Label(css_classes=["dim-label", "caption"])
         hb.pack_end(self.status_lbl)
 
@@ -294,6 +267,22 @@ class MainWindow(Adw.ApplicationWindow):
             act.connect("activate", cb)
             self.add_action(act)
         return hb
+
+    def _shortcuts_window(self) -> Gtk.ShortcutsWindow:
+        """The Keyboard Shortcuts window (main menu → Advanced, or Ctrl+?)."""
+        from xml.sax.saxutils import escape
+
+        rows = (("F5 <Ctrl>r", t("cd_refresh")), ("F10", t("u_main_menu")),
+                ("<Ctrl>comma", t("u_preferences")), ("<Ctrl><Shift>n", t("u_night_mode")),
+                ("<Ctrl>question", t("u_shortcuts")), ("<Ctrl>q", t("u_quit")))
+        items = "".join(
+            f'<child><object class="GtkShortcutsShortcut"><property name="accelerator">{escape(accel)}</property>'
+            f'<property name="title">{escape(title)}</property></object></child>'
+            for accel, title in rows)
+        ui = ('<interface><object class="GtkShortcutsWindow" id="w"><property name="modal">1</property>'
+              '<child><object class="GtkShortcutsSection"><child><object class="GtkShortcutsGroup">'
+              f'{items}</object></child></object></child></object></interface>')
+        return Gtk.Builder.new_from_string(ui, -1).get_object("w")
 
     # ── Cards ────────────────────────────────────────────────────────────────
 
@@ -723,10 +712,16 @@ class MainWindow(Adw.ApplicationWindow):
 
     # ── Settings ─────────────────────────────────────────────────────────────
 
-    def _on_units(self, dd, _p):
-        self.settings.units = UNITS[dd.get_selected()][0]
+    def set_units(self, key: str):
+        self.settings.units = key
         self.settings.save()
         self._render()
+
+    def set_flyby(self, key: str, on: bool):
+        """One of the Flybys switches: planet trips, satellite passes or sky events."""
+        setattr(self.settings, "flyby_" + key, on)
+        self.moon_view.set_flyby(key, on)
+        self.settings.save()
 
     def _on_theme(self, action, value):
         action.set_state(value)
@@ -818,21 +813,6 @@ class MainWindow(Adw.ApplicationWindow):
         display.add(lang)
         page.add(display)
 
-        # Flybys: which of the animated moon's extras run (the web dashboard's menu switches).
-        # They only matter while space animations are on.
-        fly = Adw.PreferencesGroup(title=t("menu_flybys"))
-        for key in FLYBYS:
-            row = Adw.SwitchRow(title=t("menu_" + key), subtitle=t(f"menu_{key}_hint"),
-                                active=getattr(s, "flyby_" + key))
-
-            def on_flyby(row, _p, key=key):
-                setattr(s, "flyby_" + key, row.get_active())
-                self.moon_view.set_flyby(key, row.get_active())
-                s.save()
-            row.connect("notify::active", on_flyby)
-            tours.bind_property("active", row, "sensitive", GObject.BindingFlags.SYNC_CREATE)
-            fly.add(row)
-        page.add(fly)
 
         loc = Adw.PreferencesGroup(title=t("u_location"), description=t("u_location_sub"))
         lat = Adw.SpinRow.new_with_range(-90, 90, 0.0001)
