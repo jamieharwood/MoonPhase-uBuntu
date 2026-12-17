@@ -14,6 +14,7 @@ It shows the same astronomy data, but as a desktop app instead of a server and b
 | ☀️ **Solar System** | Mercury → Pluto distance from the Sun with light travel time |
 | 🌍 **Earth** | Orbital speed, daylight hours, sunrise/sunset (UTC), axial tilt, NOAA aurora Kp index, location |
 | 🛰️ **Near Earth** | ISS / Tiangong / Hubble altitudes from the latest TLEs, Starlink and Kuiper counts, total objects in orbit, people on each spacecraft (★ = aboard the ISS), and a spread picture of those orbits |
+| 🛰️ **Overhead** | Ground tracks, a north-up zenith compass and the next passes of the ISS, Tiangong and Hubble, calculated on this computer for the saved coordinates. Times are UTC |
 | 🚀 **Deep Space** | James Webb (from JPL Horizons), Voyager 1 & 2 and New Horizons, as distances from Earth |
 | 📅 **Upcoming Events** | Solstices, perihelion and aphelion, sorted by days remaining |
 | 🌠 **Sky Calendar** | The next meteor shower peaks (with how bright the Moon will be that night) and solar and lunar eclipses to 2030, from the Android app |
@@ -34,9 +35,9 @@ Other features:
 - **Night mode** (main menu, *Preferences* or <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>N</kbd>): red on black for stargazing, as in the Android app. It replaces the theme, draws the Moon in red and hides the colour emoji, so no green or blue light reaches dark-adapted eyes.
 - **Languages**: English, German, Spanish, French and Portuguese (Brazil). Orbitly follows the desktop's language (`LANGUAGE` / `LANG`), or pick one in *Preferences → Display → Language* (applies the next time it starts). Numbers and dates are written the local way. Most strings are shared with the web dashboard and the Android app.
 - **Refresh**: the button, <kbd>F5</kbd> or <kbd>Ctrl</kbd>+<kbd>R</kbd>. Calculated values update every minute. Almost live feeds are re-fetched every 15 minutes. Cached results are kept (Kp for 15 minutes, James Webb for 1 hour, LEO for 6 hours, and the getorbitly.app feeds for a few minutes).
-- **Compact** and **Television** (header, or <kbd>F11</kbd> for television): the compact cards from `https://getorbitly.app/api/micro-cards`, and a full-screen rotation of those cards. <kbd>T</kbd> starts a guided tour of the cards on screen.
+- **Compact** and **Television** (header, or <kbd>F11</kbd> for television): the compact cards from `https://getorbitly.app/api/micro-cards`, and a full-screen rotation of those cards. <kbd>Escape</kbd> asks "Exit Orbitly?"; confirming Exit closes the app. <kbd>F11</kbd> again leaves television and returns to the dashboard. <kbd>T</kbd> starts a guided tour of the cards on screen.
 - **Dashboard layout** (main menu): show, hide and reorder the cards on this computer.
-- **Desktop notifications** for geomagnetic storms (Kp ≥ 5) and for the full moon tonight or tomorrow, at most once every 6 hours per alert.
+- **Desktop notifications** cover geomagnetic storms, full moons, meteor shower peaks and bright satellite passes. Storms (Kp ≥ 5 or a G-scale alert) and a full moon tonight or tomorrow are sent at most once every 6 hours. Meteor shower peaks and bright passes each have their own switch: a shower is announced on its peak night, and a bright pass about 15 minutes before it rises, once each. Times in a pass notification are UTC.
 - **Awtrix clock push** (optional): sends the same `/api/custom` metrics as the original.
 - **Preferences** (<kbd>Ctrl</kbd>+<kbd>,</kbd>): space animations on or off, location, history storage, retention, notifications, Awtrix.
 - **Feedback and support** (main menu): *Send feedback* opens an email to feedback@greenlarma.com in your mail app; *Support Orbitly on Ko-fi* and *Sponsor Orbitly on GitHub* open those pages in the browser.
@@ -65,7 +66,7 @@ Historical snapshots (*Populate Past*) can't reconstruct James Webb, so it isn't
 Ubuntu 24.04 or newer (any desktop that has GTK4 and libadwaita ≥ 1.4):
 
 ```bash
-sudo apt install python3-gi python3-cairo gir1.2-gtk-4.0 gir1.2-adw-1
+sudo apt install python3-gi python3-cairo python3-sgp4 gir1.2-gtk-4.0 gir1.2-adw-1
 ```
 
 These are already present on a standard Ubuntu 24.04 desktop.

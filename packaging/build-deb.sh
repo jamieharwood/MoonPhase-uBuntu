@@ -26,7 +26,7 @@ Version: $VERSION
 Section: science
 Priority: optional
 Architecture: all
-Depends: python3 (>= 3.10), python3-gi, python3-cairo, gir1.2-gtk-4.0, gir1.2-adw-1 (>= 1.4), gir1.2-graphene-1.0
+Depends: python3 (>= 3.10), python3-gi, python3-cairo, python3-sgp4, gir1.2-gtk-4.0, gir1.2-adw-1 (>= 1.4), gir1.2-graphene-1.0
 Suggests: python3-pymongo
 Maintainer: Jamie Harwood <noreply@github.com>
 Homepage: https://getorbitly.app

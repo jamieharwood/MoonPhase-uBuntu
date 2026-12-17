@@ -66,7 +66,7 @@
   "u_night_mode_menu": "Nachtmodus",
   "u_night_mode_sub": "Dunkelrot, schont die Nachtsicht. Ersetzt das Design.",
   "u_notifications": "Desktop-Benachrichtigungen",
-  "u_notifications_sub": "Polarlichtstürme und Vollmond",
+  "u_notifications_sub": "Polarlichtstürme, Vollmond, Meteorstrom-Maxima und helle Satellitenüberflüge",
   "u_orbit_spread": "Die Höhen sind auseinandergezogen, damit die erdnahe Umlaufbahn lesbar bleibt. Die Werte bleiben in km.",
   "u_points_shown": {
    "one": "%d Punkt angezeigt",
@@ -172,7 +172,7 @@
   "u_night_mode_menu": "Night Mode",
   "u_night_mode_sub": "Dark red, protects night vision. Replaces the theme.",
   "u_notifications": "Desktop notifications",
-  "u_notifications_sub": "Aurora storms and full moon",
+  "u_notifications_sub": "Geomagnetic storms, full moons, meteor shower peaks and bright satellite passes",
   "u_orbit_spread": "Altitudes are spread so low Earth orbit stays readable. Figures stay in km.",
   "u_points_shown": {
    "one": "%d point shown",
@@ -278,7 +278,7 @@
   "u_night_mode_menu": "Modo nocturno",
   "u_night_mode_sub": "Rojo oscuro, protege la visión nocturna. Sustituye al tema.",
   "u_notifications": "Notificaciones de escritorio",
-  "u_notifications_sub": "Tormentas de auroras y luna llena",
+  "u_notifications_sub": "Tormentas geomagnéticas, lunas llenas, máximos de meteoros y pasos brillantes",
   "u_orbit_spread": "Las alturas se separan para que la órbita baja se lea bien. Las cifras siguen en km.",
   "u_points_shown": {
    "one": "%d punto mostrado",
@@ -384,7 +384,7 @@
   "u_night_mode_menu": "Mode nuit",
   "u_night_mode_sub": "Rouge sombre, préserve la vision nocturne. Remplace le thème.",
   "u_notifications": "Notifications de bureau",
-  "u_notifications_sub": "Tempêtes d'aurores et pleine lune",
+  "u_notifications_sub": "Orages géomagnétiques, pleines lunes, maximums de météores et passages brillants",
   "u_orbit_spread": "Les altitudes sont écartées pour que l'orbite basse reste lisible. Les valeurs restent en km.",
   "u_points_shown": {
    "one": "%d point affiché",
@@ -490,7 +490,7 @@
   "u_night_mode_menu": "Modo noturno",
   "u_night_mode_sub": "Vermelho escuro, protege a visão noturna. Substitui o tema.",
   "u_notifications": "Notificações na área de trabalho",
-  "u_notifications_sub": "Tempestades de aurora e lua cheia",
+  "u_notifications_sub": "Tempestades geomagnéticas, luas cheias, picos de meteoros e passagens brilhantes",
   "u_orbit_spread": "As altitudes são afastadas para a órbita baixa continuar legível. Os valores ficam em km.",
   "u_points_shown": {
    "one": "%d ponto exibido",

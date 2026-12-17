@@ -16,7 +16,7 @@ import gi
 gi.require_version("Gtk", "4.0")
 from gi.repository import Gtk  # noqa: E402
 
-from . import astro, orbits
+from . import astro, orbits, passes
 from .widgets import PALETTE, CairoWidget
 
 _PLANETS = (
@@ -332,4 +332,107 @@ class OrbitRings(CairoWidget):
             ang = self.angle + i * 1.3
             cr.arc(cx + math.cos(ang) * radius, cy + math.sin(ang) * radius * 0.35, 3.5, 0, math.tau)
             cr.set_source_rgb(*ink)
+            cr.fill()
+
+
+_TRACK = {
+    "iss": (0.20, 0.75, 0.95),
+    "tiangong": (0.95, 0.62, 0.25),
+    "hubble": (0.72, 0.55, 0.95),
+}
+
+
+def _track_rgb(key: str):
+    if PALETTE.get("night"):
+        return (0.85, 0.35, 0.32)
+    return _TRACK.get(key, _ink())
+
+
+class GroundMap(CairoWidget):
+    """Equirectangular ground tracks. Coastlines are the Natural Earth 1:110m outline."""
+
+    def __init__(self):
+        super().__init__(-1, 180)
+        self.set_hexpand(True)
+        self.tracks: dict = {}
+        self.now: dict = {}
+        self.observer: tuple[float, float] | None = None
+
+    def draw(self, cr, w, h):
+        def xy(lon, lat):
+            return (lon + 180) / 360 * w, (90 - lat) / 180 * h
+
+        cr.set_source_rgba(*_dim(), 0.35)
+        rings = passes.land_rings()
+        for ring in rings:
+            if len(ring) < 2:
+                continue
+            x, y = xy(*ring[0])
+            cr.move_to(x, y)
+            for lon, lat in ring[1:]:
+                cr.line_to(*xy(lon, lat))
+            cr.stroke()
+        for key, segments in self.tracks.items():
+            cr.set_source_rgb(*_track_rgb(key))
+            cr.set_line_width(1.6)
+            for segment in segments:
+                if len(segment) < 2:
+                    continue
+                cr.move_to(*xy(*segment[0]))
+                for lon, lat in segment[1:]:
+                    cr.line_to(*xy(lon, lat))
+                cr.stroke()
+            if key in self.now:
+                lat, lon = self.now[key]
+                cr.arc(*xy(lon, lat), 3.2, 0, math.tau)
+                cr.fill()
+        if self.observer:
+            cr.arc(*xy(self.observer[1], self.observer[0]), 3, 0, math.tau)
+            cr.set_source_rgb(*_ink())
+            cr.stroke()
+
+
+class ZenithCompass(CairoWidget):
+    """North-up dial. The centre is the zenith; the rim is the horizon."""
+
+    def __init__(self):
+        super().__init__(-1, 180)
+        self.set_hexpand(True)
+        self.look: dict = {}
+        self.arc: list = []
+
+    def draw(self, cr, w, h):
+        cx, cy = w / 2, h / 2
+        radius = min(w, h) * 0.42
+        ink = _ink()
+        cr.set_source_rgba(*ink, 0.45)
+        cr.set_line_width(1)
+        for ring, label_el in ((1.0, 0), (2 / 3, 30), (1 / 3, 60)):
+            cr.arc(cx, cy, radius * ring, 0, math.tau)
+            cr.stroke()
+        cr.move_to(cx, cy - radius)
+        cr.line_to(cx, cy - radius + 8)
+        cr.stroke()
+        cr.select_font_face("sans-serif")
+        cr.set_font_size(11)
+        cr.move_to(cx - 4, cy - radius - 4)
+        cr.show_text("N")
+
+        def place(az, el):
+            reach = radius * max(0, min(1, (90 - el) / 90))
+            rad = math.radians(az - 90)
+            return cx + math.cos(rad) * reach, cy + math.sin(rad) * reach
+
+        if len(self.arc) > 1:
+            cr.set_source_rgba(*ink, 0.8)
+            cr.set_line_width(1.4)
+            cr.move_to(*place(*self.arc[0]))
+            for az, el in self.arc[1:]:
+                cr.line_to(*place(az, el))
+            cr.stroke()
+        for key, look in self.look.items():
+            if look.el < 0:
+                continue
+            cr.arc(*place(look.az, look.el), 4, 0, math.tau)
+            cr.set_source_rgb(*_track_rgb(key))
             cr.fill()

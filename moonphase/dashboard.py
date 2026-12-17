@@ -18,15 +18,15 @@ from gi.repository import Gdk, GLib, Gtk  # noqa: E402
 
 from . import astro, feeds, i18n, present, skypos, tides, tvlogic
 from .i18n import t
-from .views import ApproachSketch, OrbitRings, Orrery, RadiantSky, Series, TideCurve
+from .views import ApproachSketch, GroundMap, OrbitRings, Orrery, RadiantSky, Series, TideCurve, ZenithCompass
 from .window import Card
 
 # Flow cards in the web dashboard's default order. History stays full width underneath.
 FLOW = (
     "moon", "radiant", "tides", "tonight", "solar", "earth", "aurora", "solaract",
-    "near", "deep", "events", "sky", "launches", "asteroids", "comets",
+    "near", "passes", "deep", "events", "sky", "launches", "asteroids", "comets",
 )
-FEED_CARDS = ("aurora", "solaract", "launches", "asteroids", "comets", "radiant")
+FEED_CARDS = ("aurora", "solaract", "launches", "asteroids", "comets", "radiant", "passes")
 _SPEEDS = (1, 7, 30)
 _PLANETS = {
     "Mercury": astro.MERCURY, "Venus": astro.VENUS, "Earth": astro.EARTH, "Mars": astro.MARS,
@@ -112,13 +112,14 @@ class Board:
         win.launches_card = self._new(t("card_launches"))
         win.asteroids_card = self._new(t("card_asteroids"))
         win.comets_card = self._new(t("card_comets"))
+        win.passes_card = self._new(t("card_passes"))
         win.cards = {
             "moon": win.moon_card, "radiant": win.radiant_card, "tides": win.tides_card,
             "tonight": win.tonight_card, "solar": win.sol_card, "earth": win.earth_card,
             "aurora": win.aurora_card, "solaract": win.solaract_card, "near": win.near_card,
             "deep": win.deep_card, "events": win.events_card, "sky": win.sky_card,
             "launches": win.launches_card, "asteroids": win.asteroids_card,
-            "comets": win.comets_card, "history": win.hist_card,
+            "comets": win.comets_card, "passes": win.passes_card, "history": win.hist_card,
         }
         self.sources = {cid: _source_button(card) for cid, card in win.cards.items()}
         self.max_btns = {cid: _max_button(card, lambda cid=cid: self.maximize(cid)) for cid, card in win.cards.items()}
@@ -199,6 +200,16 @@ class Board:
         win.asteroids_card.append(self.hold_btn)
         win.asteroids_card.append(Gtk.Label(label=t("u_schematic"), xalign=0, wrap=True, css_classes=["mp-note"]))
         win.comets_card.use_grid()
+
+        self.ground = GroundMap()
+        self.compass = ZenithCompass()
+        sky_row = Gtk.Box(spacing=8)
+        sky_row.append(self.ground)
+        sky_row.append(self.compass)
+        win.passes_card.append(sky_row)
+        win.passes_card.use_grid()
+        self.passes_note = Gtk.Label(label=t("passes_calculated"), xalign=0, wrap=True, css_classes=["mp-note"])
+        win.passes_card.append(self.passes_note)
 
         for cid, text in (
             ("moon", "u_calc"), ("solar", "u_calc"), ("earth", "u_calc"), ("deep", "u_calc"),
@@ -425,13 +436,13 @@ class Board:
         now = int(time.time() * 1000)
         self.tv_state = tvlogic.apply(self.tv_state, command, now)
         if self.tv_state.get("exit"):
-            self.leave_tv()
+            self.win.app.quit()
             return
         self._paint_tv()
 
     def _tv_leave(self):
-        """Confirming Exit on the desktop leaves television mode."""
-        self.leave_tv()
+        """Confirming Exit closes Orbitly."""
+        self.win.app.quit()
 
     def _tv_tick(self):
         if not self._tv_on or not self.tv_state:
@@ -445,7 +456,7 @@ class Board:
             self.tv_state["index"] %= len(cards)
         self.tv_state = tvlogic.apply(self.tv_state, "tick", now)
         if self.tv_state.get("exit"):
-            self.leave_tv()
+            self.win.app.quit()
             return False
         self._paint_tv()
         return True
@@ -491,6 +502,7 @@ class Board:
         self._fill_tonight(snap)
         self._fill_solar(snap)
         self._fill_rings(snap)
+        self._fill_overhead(snap)
         self._fill_feeds(snap)
         self._rebuild_compact()
         self.reflow()
@@ -627,6 +639,9 @@ class Board:
                 for item in comets[:5]
             ])
             self.sources["comets"].set_label((bundle.comets or {}).get("attribution") or "")
+        overhead = getattr(self.win, "overhead", None)
+        if not overhead or not overhead.tracks:
+            empty.add("passes")
         showers = present.shower_rows(bundle.showers) if bundle else []
         if not showers:
             empty.add("radiant")
@@ -644,6 +659,31 @@ class Board:
         card.clear_rows()
         for i, (label, value) in enumerate(rows):
             card.row(f"r{i}", label, value)
+
+    def _fill_overhead(self, snap):
+        overhead = getattr(self.win, "overhead", None)
+        if not overhead:
+            return
+        self.ground.tracks = overhead.tracks
+        self.ground.now = overhead.now
+        self.ground.observer = (snap.latitude, snap.longitude)
+        self.ground.queue_draw()
+        self.compass.look = overhead.look
+        self.compass.arc = overhead.arc
+        self.compass.queue_draw()
+        card = self.win.passes_card
+        if not overhead.passes:
+            card.clear_rows()
+            card.row("empty", t("passes_empty"), "")
+        else:
+            self._list(card, [
+                (t("sat_" + item.key) + (" · " + t("passes_visible") if item.visible else ""),
+                 present.day_clock(item.start) + " · " + t("passes_max", item.max_el) + " · "
+                 + t("passes_rise_set", t(item.rise_key), t(item.set_key)))
+                for item in overhead.passes[:8]
+            ])
+        if overhead.attribution:
+            self.passes_note.set_label(t("passes_calculated") + " " + overhead.attribution)
 
     def _show_radiant(self, showers: list[dict], highlight: str):
         chosen = next((s for s in showers if s.get("id") == highlight), showers[0])

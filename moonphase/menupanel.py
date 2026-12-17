@@ -151,6 +151,10 @@ class MenuPanel(Gtk.Popover):
 
         self.notify_sw = self._switch_row(body, t("menu_notifications"), t("u_notifications_sub"),
                                           self._on_notifications, spaced=True)
+        self.meteor_sw = self._switch_row(body, t("menu_notify_meteors"), t("menu_notify_meteors_hint"),
+                                          self._on_notify, "notify_meteors")
+        self.pass_sw = self._switch_row(body, t("menu_notify_passes"), t("menu_notify_passes_hint"),
+                                        self._on_notify, "notify_passes")
         self.compact_sw = self._switch_row(body, t("dev_compact"), t("dev_compact_title"), self._on_compact)
 
         outer.append(Gtk.Separator())
@@ -297,9 +301,15 @@ class MenuPanel(Gtk.Popover):
                 sw.set_active(getattr(s, "flyby_" + key))
                 sw.row.set_sensitive(s.rocket_tours)            # they only matter with animations on
             self.notify_sw.set_active(s.notifications)
+            self.meteor_sw.set_active(bool(s.notify_meteors))
+            self.pass_sw.set_active(bool(s.notify_passes))
             self.compact_sw.set_active(bool(s.compact))
         finally:
             self._syncing = False
+
+    def _on_notify(self, on: bool, key: str):
+        setattr(self.win.settings, key, bool(on))
+        self.win.settings.save()
 
     def _on_compact(self, on: bool):
         self.win.set_compact(on)

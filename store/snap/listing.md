@@ -35,8 +35,8 @@ Orbitly is an almost live night-sky dashboard for the Linux desktop: tonight's M
 * A moving solar-system orrery, from Mercury to Pluto
 * NOAA aurora Kp, the G-scale outlook, solar wind, and an aurora chance from the public oval
 * Solar X-ray class, sunspot number, and an Earth-directed CME when one is reported
-* Desktop notifications for geomagnetic storms and for a full moon tonight or tomorrow
-* ISS, Tiangong and Hubble altitudes, Starlink and Amazon Kuiper counts, and who is in space
+* Desktop notifications for geomagnetic storms, full moons, meteor shower peaks and bright satellite passes
+* ISS, Tiangong and Hubble ground tracks, a zenith compass and passes above 10°, plus Starlink and Amazon Kuiper counts and who is in space
 * Upcoming launches, close approaches and bright comets
 * A radiant sky for the annual meteor showers
 * Distances and light travel times to the planets, and how far Voyager 1 and 2, New Horizons and James Webb are from Earth

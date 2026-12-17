@@ -43,6 +43,10 @@ class Settings:
     mongodb_uri: str = "mongodb://localhost:27017/moonphase"
     history_retention_days: int = 0
     notifications: bool = True
+    notify_meteors: bool = True       # meteor-peak alerts, on with the main switch
+    notify_passes: bool = True        # bright satellite passes, on with the main switch
+    notified_meteor: str = ""
+    notified_passes: list = field(default_factory=list)
     awtrix_enabled: bool = False
     awtrix_host: str = "http://moonclock.local"
     card_order: list = field(default_factory=list)
@@ -78,6 +82,10 @@ class Settings:
         s.card_order = [str(item) for item in s.card_order] if isinstance(s.card_order, list) else []
         s.card_hidden = [str(item) for item in s.card_hidden] if isinstance(s.card_hidden, list) else []
         s.compact = bool(s.compact)
+        s.notify_meteors = bool(s.notify_meteors)
+        s.notify_passes = bool(s.notify_passes)
+        s.notified_meteor = str(s.notified_meteor or "")
+        s.notified_passes = [str(item) for item in s.notified_passes] if isinstance(s.notified_passes, list) else []
         s.tour_loop = bool(s.tour_loop)
         try:
             s.tour_seconds = min(20, max(10, int(s.tour_seconds)))

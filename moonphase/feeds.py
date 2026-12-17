@@ -32,6 +32,7 @@ TTL = {
     "showers": 30 * 60,
     "oval": 30 * 60,
     "micro": 60,
+    "elements": 60 * 60,
 }
 
 PATHS = {
@@ -43,6 +44,7 @@ PATHS = {
     "showers": "/api/meteor-showers",
     "oval": "/api/aurora/oval",
     "micro": "/api/micro-cards",
+    "elements": "/api/satellites/elements",
 }
 
 
@@ -56,6 +58,7 @@ class Bundle:
     showers: dict | None = None
     oval: dict | None = None
     micro: list | None = None
+    elements: dict | None = None
     errors: list[str] = field(default_factory=list)
 
 

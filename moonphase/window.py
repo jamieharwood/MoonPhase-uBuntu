@@ -14,8 +14,10 @@ gi.require_version("Gtk", "4.0")
 gi.require_version("Adw", "1")
 from gi.repository import Adw, Gio, GLib, Gtk  # noqa: E402
 
-from . import adminkey, astro, awtrix, feeds, fetchers, history, i18n, skyevents, themes, tides, widgets  # noqa: E402
+from . import (adminkey, alerts, astro, awtrix, feeds, fetchers, history, i18n, passes,  # noqa: E402
+               skyevents, themes, tides, widgets)
 from .i18n import plural, t  # noqa: E402
+from . import present  # noqa: E402
 from .config import DATA_DIR, Settings  # noqa: E402
 from .menupanel import CSS as MENU_CSS, FLYBYS, MenuPanel  # noqa: E402
 from .widgets import HistoryChart, MoonView, PhaseIcon  # noqa: E402
@@ -198,6 +200,7 @@ class MainWindow(Adw.ApplicationWindow):
         self.live = fetchers.LiveData()
         self.feeds_client = feeds.Client()
         self.feeds = None
+        self.overhead = None
         self.snapshot: astro.Snapshot | None = None
         self.store = None
         self._busy = False
@@ -478,20 +481,27 @@ class MainWindow(Adw.ApplicationWindow):
             except Exception as exc:  # noqa: BLE001
                 err = str(exc)
             bundle = self.feeds_client.load_all(force=force)
+            overhead = None
+            try:
+                overhead = passes.from_feed(bundle.elements, settings.latitude, settings.longitude, s.timestamp)
+            except Exception as exc:  # noqa: BLE001
+                log.warning("overhead: %s", exc)
             pushed = None
             if settings.awtrix_enabled and settings.awtrix_host:
                 pushed = awtrix.push_all(settings.awtrix_host, s)
-            GLib.idle_add(self._refresh_done, s, err, pushed, bundle)
+            GLib.idle_add(self._refresh_done, s, err, pushed, bundle, overhead)
 
         threading.Thread(target=work, daemon=True).start()
 
-    def _refresh_done(self, s, err, pushed, bundle=None):
+    def _refresh_done(self, s, err, pushed, bundle=None, overhead=None):
         self._busy = False
         self.spinner.stop()
         self.refresh_btn.set_sensitive(True)
         self.snapshot = s
         if bundle is not None:
             self.feeds = bundle
+        if overhead is not None:
+            self.overhead = overhead
         self._render()
         self._save_history(s)
         self._maybe_notify(s)
@@ -790,6 +800,52 @@ class MainWindow(Adw.ApplicationWindow):
             n = Gio.Notification.new(title)
             n.set_body(body)
             self.app.send_notification(key, n)
+        self._notify_meteors(s)
+        self._notify_passes()
+
+    def _notify_meteors(self, s):
+        if not self.settings.notify_meteors:
+            return
+        today = s.timestamp.astimezone(timezone.utc).date()
+        due = [event for event in skyevents.meteor_showers(today) if event.days_from(today) == 0]
+        if not due:
+            return
+        event = max(due, key=lambda item: item.zhr)
+        outlook = {"name": skyevents.name_text(event), "cloud": None, "shower": {
+            "key": event.key, "name": event.name, "date": event.date.isoformat(),
+            "daysFromToday": 0, "zhr": event.zhr, "moonLitPercent": event.moon_lit}}
+        alert = alerts.meteor_alert(outlook, self.settings.notified_meteor)
+        if not alert:
+            return
+        self.settings.notified_meteor = alert["id"]
+        self.settings.save()
+        body = t("notif_meteor_body", alert["zhr"])
+        if alert["moonLit"] is not None:
+            body += " · " + t("notif_meteor_moon", int(round(alert["moonLit"])))
+        note = Gio.Notification.new(t("notif_meteor_title", alert["name"]))
+        note.set_body(body)
+        self.app.send_notification("meteor-" + alert["id"], note)
+
+    def _notify_passes(self):
+        if not self.settings.notify_passes or not self.overhead:
+            return
+        now_ms = time.time() * 1000
+        kept = alerts.prune_pass_ids(list(self.settings.notified_passes), now_ms)
+        due = alerts.pass_alerts([item.as_alert() for item in self.overhead.passes], now_ms, kept)
+        if not due:
+            if kept != list(self.settings.notified_passes):
+                self.settings.notified_passes = kept
+                self.settings.save()
+            return
+        for item in due:
+            passage = item["pass"]
+            kept.append(item["id"])
+            note = Gio.Notification.new(t("notif_pass_title", t("sat_" + passage["key"]), item["minutes"]))
+            note.set_body(t("notif_pass_body", present.clock(passage["start"]), alerts.js_round(passage["maxEl"]),
+                           t(passage["riseKey"]), t(passage["setKey"])))
+            self.app.send_notification("pass-" + item["id"], note)
+        self.settings.notified_passes = kept
+        self.settings.save()
 
     # ── Settings ─────────────────────────────────────────────────────────────
 
