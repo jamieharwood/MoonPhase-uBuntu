@@ -9,6 +9,7 @@ link stays hidden. Run by scripts/sync-web.sh after each update.
 
 from __future__ import annotations
 
+import re
 import sys
 from pathlib import Path
 
@@ -83,6 +84,70 @@ def patch_meteors_js(text: str) -> str:
     return _replace_once(text, LOAD_CLOUD_START, LOAD_CLOUD_END, LOAD_CLOUD_REPLACEMENT, "Open-Meteo request")
 
 
+_KOFI = re.compile(
+    r"<a href='(https://ko-fi.com/[^']+)'[^>]*class='footer-kofi'>.*?</a>",
+    re.S,
+)
+_SPONSOR = re.compile(
+    r"""<iframe src="(https://github.com/sponsors/[^"]+)"[^>]*>\s*</iframe>(?:\s*<!-- pragma: allowlist secret -->)?""",
+    re.S,
+)
+_SNAP = re.compile(
+    r'<a href="(https://snapcraft.io/orbitly)"[^>]*class="footer-snap">.*?</a>',
+    re.S,
+)
+
+_CUP = (
+    "<svg viewBox='0 0 24 24' width='18' height='18' aria-hidden='true'>"
+    "<path fill='currentColor' d='M5 7h11v6.2a3.8 3.8 0 0 1-3.8 3.8H8.8A3.8 3.8 0 0 1 5 13.2V7z'/>"
+    "<path fill='none' stroke='currentColor' stroke-width='1.8' d='M16 9h2.2a2.4 2.4 0 0 1 0 4.8H16'/>"
+    "</svg>"
+)
+_HEART = (
+    "<svg viewBox='0 0 24 24' width='18' height='18' aria-hidden='true'>"
+    "<path fill='currentColor' d='M12 20s-7-4.5-7-9.1A3.9 3.9 0 0 1 12 8a3.9 3.9 0 0 1 7 2.9C19 15.5 12 20 12 20z'/>"
+    "</svg>"
+)
+_SNAP_MARK = (
+    "<svg viewBox='0 0 24 24' width='18' height='18' aria-hidden='true'>"
+    "<circle cx='12' cy='12' r='8' fill='none' stroke='currentColor' stroke-width='2'/>"
+    "<circle cx='12' cy='12' r='3' fill='currentColor'/>"
+    "</svg>"
+)
+
+
+def _badge(css: str, href: str, label: str, icon: str) -> str:
+    return (
+        f"<a class='footer-badge {css}' href='{href}' target='_blank' rel='noopener' aria-label='{label}'>"
+        f"{icon}<span>{label}</span></a>"
+    )
+
+
+def patch_footer(text: str) -> str:
+    """Replace remote footer images and the sponsor frame with inline artwork."""
+    if "storage.ko-fi.com" not in text and "snapcraft.io/en/" not in text and "<iframe" not in text:
+        return text
+    kofi = _KOFI.search(text)
+    sponsor = _SPONSOR.search(text)
+    snap = _SNAP.search(text)
+    if not (kofi and sponsor and snap):
+        raise SystemExit("footer graphics changed and could not be rewritten locally")
+    sponsor_page = sponsor.group(1)
+    if sponsor_page.endswith("/button"):
+        sponsor_page = sponsor_page[: -len("/button")]
+    replacement = "\n        ".join((
+        _badge("footer-kofi", kofi.group(1), "Ko-fi", _CUP),
+        _badge("footer-sponsor", sponsor_page, "Sponsor", _HEART) + " <!-- pragma: allowlist secret -->",
+        _badge("footer-snap", snap.group(1), "Snap Store", _SNAP_MARK),
+    ))
+    text = _KOFI.sub(lambda _m: "", text, count=1)
+    text = _SPONSOR.sub(lambda _m: "", text, count=1)
+    text = _SNAP.sub(lambda _m: replacement, text, count=1)
+    if "storage.ko-fi.com" in text or "snapcraft.io/en/" in text or "<iframe" in text:
+        raise SystemExit("remote footer graphics are still in the page")
+    return text
+
+
 def patch_index_html(text: str) -> str:
     # Chart.js is the only script the site loads from a CDN. The desktop window
     # cannot fetch that host, so the copy in vendor/ is used instead.
@@ -118,7 +183,7 @@ def patch_index_html(text: str) -> str:
             newline = "\n" if line.endswith("\n") else ""
             line = line.rstrip("\n") + " <!-- pragma: allowlist secret -->" + newline
         lines.append(line)
-    return "".join(lines)
+    return patch_footer("".join(lines))
 
 
 def install_desktop_css(root: Path) -> None:
