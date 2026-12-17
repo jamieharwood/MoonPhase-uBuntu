@@ -2,12 +2,10 @@
 
 Run from the repo root:  python3 store-src/make_snap_graphics.py
 Inputs: the app's SVG icon, raw window captures (store-src/capture-*.png, taken with
-`import -window` on X11 of the app running in the snap's own GNOME runtime: the overview with
-a Saturn flyby and the ISS passing, the Sky Calendar and history chart with Geminid meteors in
-Sky, night mode with a James Webb flyby, a total solar eclipse in German in Classic, and the
-main menu open in Neon during a total lunar eclipse). The menu shot is a crop of the screen
-(`import -window root`), as the menu is a window of its own, so it is taken exactly at the
-window's edges and keeps its dark rim. and the Barlow fonts (SIL OFL) also used by the Android watch face.
+`import -window` on X11 of the 1.11 WebKitGTK window: the overview with a Saturn flyby and the
+ISS passing, Solar System in Motion maximized on the inner planets, night mode with a James Webb
+flyby and a Starlink train, the 2 August 2027 total solar eclipse in German in Classic, and the
+main menu open in Neon) and the Barlow fonts (SIL OFL) also used by the Android watch face.
 """
 import math
 import random
@@ -119,9 +117,10 @@ if __name__ == "__main__":
     icon()
     banner()
     screenshot("store-src/capture-overview.png", "screenshot-1-overview")
-    screenshot("store-src/capture-sky.png", "screenshot-2-sky-calendar")
+    screenshot("store-src/capture-solar-system.png", "screenshot-2-solar-system")
     # The Snap Store takes up to five images; the rest show night mode, a solar eclipse (in
-    # German in Classic) and the main menu (in Neon, during a lunar eclipse).
+    # German in Classic) and the main menu (in Neon). The menu is part of the page since 1.11,
+    # so all five are plain window captures.
     screenshot("store-src/capture-night.png", "screenshot-3-night-mode")
     screenshot("store-src/capture-solar.png", "screenshot-4-solar-eclipse")
-    screenshot("store-src/capture-menu.png", "screenshot-5-main-menu", exact=True)
+    screenshot("store-src/capture-menu.png", "screenshot-5-main-menu")
