@@ -16,6 +16,15 @@
   <url type="homepage">https://getorbitly.app</url>
   <content_rating type="oars-1.1"/>
   <releases>
+    <release version="1.11.2" date="2026-12-17">
+      <description>
+        <p>The title bar is back as it was in 1.10: refresh on the left, then Compact, Tour, the time of the latest update and the main menu on the right, in your theme's header colours, or red in night mode. The page's own header is folded into it.</p>
+        <ul>
+          <li>F5 or Ctrl+R refreshes, and F10 opens the main menu</li>
+          <li>Compact and Tour follow the page's language</li>
+        </ul>
+      </description>
+    </release>
     <release version="1.11.1" date="2026-12-17">
       <description>
         <p>Night mode works again: the window turns red on black instead of solid red. WebKitGTK does not blend the website's red layer, so the desktop window now makes the red with one filter of its own.</p>
