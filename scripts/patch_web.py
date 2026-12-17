@@ -95,6 +95,23 @@ def patch_index_html(text: str) -> str:
     text = text.replace("var SHOW_DEVICES_LINK = true;", "var SHOW_DEVICES_LINK = false;")
     if "var SHOW_DEVICES_LINK = false;" not in text:
         raise SystemExit("Devices link flag is missing")
+    link = '<link rel="stylesheet" href="desktop.css">'
+    if link not in text:
+        anchors = (
+            '<link rel="stylesheet" href="tour.css?v=3">',
+            '<link rel="stylesheet" href="style.css?v=27">',
+        )
+        placed = False
+        for anchor in anchors:
+            if anchor in text:
+                text = text.replace(anchor, anchor + "\n  " + link, 1)
+                placed = True
+                break
+        if not placed and "<head>" in text:
+            text = text.replace("<head>", "<head>\n  " + link, 1)
+            placed = True
+        if not placed and "<html" in text.lower():
+            raise SystemExit("cannot find the stylesheet list to attach desktop.css")
     lines = []
     for line in text.splitlines(keepends=True):
         if "github.com/sponsors/" in line and "pragma: allowlist secret" not in line:
@@ -104,7 +121,18 @@ def patch_index_html(text: str) -> str:
     return "".join(lines)
 
 
+def install_desktop_css(root: Path) -> None:
+    """Keep the desktop form stylesheet after sync-web.sh replaces web/static."""
+    source = Path(__file__).resolve().parents[1] / "web" / "desktop.css"
+    if not source.is_file():
+        raise SystemExit("web/desktop.css is missing")
+    target = root / "desktop.css"
+    if source.resolve() != target.resolve():
+        target.write_text(source.read_text(encoding="utf-8"), encoding="utf-8")
+
+
 def patch_tree(root: Path) -> None:
+    install_desktop_css(root)
     app = root / "app.js"
     meteors = root / "meteors.js"
     index = root / "index.html"

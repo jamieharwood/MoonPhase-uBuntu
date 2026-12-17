@@ -25,6 +25,8 @@ if git -C "$SRC" rev-parse HEAD >/dev/null 2>&1; then
 else
   echo unknown > "$ROOT/web/SOURCE"
 fi
+# patch_web.py also copies web/desktop.css back in. That file is the desktop
+# form-control override and is not part of the website checkout.
 python3 "$ROOT/scripts/patch_web.py" "$ROOT/web/static"
 if [ -n "$CLEANUP" ]; then
   rm -rf "$CLEANUP"
