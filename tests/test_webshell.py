@@ -33,6 +33,8 @@ class Routes(unittest.TestCase):
             "/api/tides",
             "/api/data",
             "/api/history",
+            "/api/history/monthly",
+            "/api/history/export",
             "/api/events",
         ):
             self.assertEqual(webserver.route("GET", path), "proxy", path)
@@ -63,6 +65,8 @@ class Tracking(unittest.TestCase):
         for needle in ("open-meteo.com", "/api/hello", "OrbitlyTV.exit", "DesktopNotification", "postMessage"):
             self.assertIn(needle, script)
         self.assertIn(json.dumps("open-meteo.com"), script)
+        self.assertIn("orbitly.location", script)
+        self.assertTrue(shellbridge.request_blocked("https://cdn.jsdelivr.net/npm/chart.js"))
 
 
 class Bridge(unittest.TestCase):
@@ -186,6 +190,50 @@ class Server(unittest.TestCase):
         self.assertEqual(status, 204)
         status, _ = self._get("/../etc/passwd")
         self.assertIn(status, (403, 404))
+
+
+class Bundle(unittest.TestCase):
+    def test_chart_library_is_bundled_and_history_cannot_abort_the_page(self):
+        root = Path(__file__).resolve().parents[1] / "web" / "static"
+        html = (root / "index.html").read_text(encoding="utf-8")
+        self.assertNotIn("jsdelivr.net", html)
+        self.assertIn('src="vendor/chart.umd.min.js"', html)
+        chart = root / "vendor" / "chart.umd.min.js"
+        self.assertTrue(chart.is_file())
+        self.assertIn("Chart.js", chart.read_text(encoding="utf-8")[:200])
+        app = (root / "app.js").read_text(encoding="utf-8")
+        self.assertIn("typeof Chart !== 'function'", app)
+
+    def test_every_dashboard_api_is_proxied_or_blocked(self):
+        import re
+        root = Path(__file__).resolve().parents[1] / "web" / "static"
+        paths = set()
+        pattern = re.compile(r"""['"](/api/[A-Za-z0-9_./-]+)""")
+        for file in root.rglob("*"):
+            if file.suffix not in {".js", ".html"}:
+                continue
+            for match in pattern.findall(file.read_text(encoding="utf-8", errors="ignore")):
+                paths.add(match.split("?")[0].rstrip("/"))
+        self.assertGreater(len(paths), 8)
+        for path in sorted(paths):
+            self.assertIn(webserver.route("GET", path), ("proxy", "block"), path)
+
+
+class BridgePayload(unittest.TestCase):
+    def test_a_json_string_wrapped_by_webkit_still_parses(self):
+        from moonphase.webshell import _page_payload
+        inner = json.dumps({"type": "quit"})
+        self.assertEqual(_page_payload(inner), {"type": "quit"})
+        self.assertEqual(_page_payload(json.dumps(inner)), {"type": "quit"})
+
+
+class WindowSize(unittest.TestCase):
+    def test_the_window_stays_within_the_monitor(self):
+        from moonphase.webshell import fit_size
+        self.assertEqual(fit_size(1920, 1080), (1280, 860))
+        self.assertEqual(fit_size(800, 600), (752, 536))
+        width, height = fit_size(3504, 2776)
+        self.assertEqual((width, height), (1280, 860))
 
 
 class SnapMetadata(unittest.TestCase):

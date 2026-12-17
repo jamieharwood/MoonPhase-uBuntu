@@ -705,7 +705,7 @@
 
   function initChart() {
     var ctx = document.getElementById('history-chart');
-    if (!ctx) return;
+    if (!ctx || typeof Chart !== 'function') return;
     var line = cssVar('--chart-line', '#00d4ff');
     var tick = cssVar('--chart-tick', '#7aa8cc');
     var grid = cssVar('--chart-grid', 'rgba(13, 42, 74, 0.8)');

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 import logging
 import os
 from urllib.parse import urlsplit
@@ -19,9 +20,44 @@ from .webserver import OrbitlyServer, data_directories
 log = logging.getLogger(__name__)
 
 CHROME = "#030a1a"
+DEFAULT_WIDTH = 1280
+DEFAULT_HEIGHT = 860
 CSS = b"""
 window { background: #030a1a; }
 """
+
+
+def fit_size(monitor_width: int, monitor_height: int) -> tuple[int, int]:
+    """A window that fits the monitor and never grows past 1280 by 860."""
+    width = min(DEFAULT_WIDTH, max(640, int(monitor_width) - 48))
+    height = min(DEFAULT_HEIGHT, max(480, int(monitor_height) - 64))
+    return width, height
+
+
+class _Page(Gtk.Widget):
+    """Holds the web view without adopting the page's tall natural size.
+
+    GTK otherwise opens the window at the full dashboard height, which on a
+    scaled display overflows the monitor.
+    """
+
+    def __init__(self, child: Gtk.Widget):
+        super().__init__()
+        self._child = child
+        child.set_parent(self)
+
+    def do_measure(self, _orientation, _for_size):
+        return (0, 0, -1, -1)
+
+    def do_size_allocate(self, width, height, baseline):
+        if self._child is not None:
+            self._child.allocate(width, height, baseline, None)
+
+    def do_dispose(self):
+        if self._child is not None:
+            self._child.unparent()
+            self._child = None
+        Gtk.Widget.do_dispose(self)
 
 
 class OrbitlyWindow(Adw.ApplicationWindow):
@@ -29,7 +65,7 @@ class OrbitlyWindow(Adw.ApplicationWindow):
 
     def __init__(self, app: Adw.Application, server: OrbitlyServer):
         super().__init__(application=app, title="Orbitly")
-        self.set_default_size(1280, 840)
+        self._fit_to_monitor()
         self.app = app
         self.server = server
         self._home = server.origin + "/"
@@ -79,13 +115,23 @@ class OrbitlyWindow(Adw.ApplicationWindow):
         self.webview = WebKit.WebView(user_content_manager=manager, network_session=session, settings=settings)
         self.webview.set_background_color(colour)
         self.webview.connect("decide-policy", self._on_policy)
-        self.set_content(self.webview)
+        self.set_content(_Page(self.webview))
 
         keys = Gtk.EventControllerKey()
         keys.set_propagation_phase(Gtk.PropagationPhase.CAPTURE)
         keys.connect("key-pressed", self._on_key)
         self.add_controller(keys)
         self.webview.load_uri(self._home)
+
+    def _fit_to_monitor(self) -> None:
+        width, height = DEFAULT_WIDTH, DEFAULT_HEIGHT
+        display = self.get_display()
+        if display is not None:
+            monitors = display.get_monitors()
+            if monitors is not None and monitors.get_n_items():
+                geo = monitors.get_item(0).get_geometry()
+                width, height = fit_size(geo.width, geo.height)
+        self.set_default_size(width, height)
 
     def _on_key(self, _controller, keyval, _keycode, _state) -> bool:
         if Gdk.keyval_name(keyval) != "F11":
@@ -126,7 +172,10 @@ class OrbitlyWindow(Adw.ApplicationWindow):
 
     def _on_bridge(self, _manager, value) -> None:
         raw = _message_text(value)
-        message = parse_bridge_message(raw)
+        if _log_page_message(raw):
+            return
+        payload = _page_payload(raw)
+        message = parse_bridge_message(json.dumps(payload) if payload else raw)
         if not message:
             return
         kind = message["type"]
@@ -148,6 +197,29 @@ class OrbitlyWindow(Adw.ApplicationWindow):
         if external_url(url):
             Gio.AppInfo.launch_default_for_uri(url, None)
         return False
+
+
+def _page_payload(raw: str) -> dict | None:
+    """A bridge object. WebKit may hand the JSON string back wrapped once more."""
+    try:
+        data = json.loads(raw)
+    except (TypeError, ValueError):
+        return None
+    if isinstance(data, str):
+        try:
+            data = json.loads(data)
+        except (TypeError, ValueError):
+            return None
+    return data if isinstance(data, dict) else None
+
+
+def _log_page_message(raw: str) -> bool:
+    """Page errors are logged and not turned into notifications."""
+    data = _page_payload(raw)
+    if not data or data.get("type") != "console":
+        return False
+    log.warning("page %s: %s", data.get("level") or "log", data.get("text") or "")
+    return True
 
 
 def _local(uri: str) -> bool:
