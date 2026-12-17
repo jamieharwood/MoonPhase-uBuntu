@@ -1,0 +1,184 @@
+/* Orbitly television layout. A 5% margin stays inside overscan, and the type
+   is sized for a couch about 3 m from a 1080p screen. Motion is opacity only. */
+
+* { box-sizing: border-box; cursor: none; }
+
+html, body {
+  margin: 0;
+  height: 100%;
+  background: #030a1a;
+  color: #ffffff;
+  overflow: hidden;
+  font-family: Montserrat, "Segoe UI", system-ui, sans-serif;
+}
+
+.tv {
+  height: 100%;
+  padding: 5%;
+  display: flex;
+  flex-direction: column;
+  gap: 1.2vh;
+}
+
+.tv-bar {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 2vw;
+  flex: 0 0 auto;
+}
+
+.tv-name {
+  font-size: clamp(36px, 4.4vh, 64px);
+  font-weight: 700;
+  letter-spacing: 0.03em;
+}
+
+.tv-live {
+  margin-left: 0.7em;
+  color: #7f93b0;
+  font-size: clamp(16px, 2vh, 28px);
+  font-weight: 500;
+}
+
+.tv-clock {
+  font-size: clamp(36px, 5vh, 72px);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.tv-stage {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.tv-hero {
+  height: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 18px;
+  box-shadow: 0 0 0 1px #1b2a44;
+  transition: opacity 220ms linear;
+}
+
+.tv-hero.is-fading { opacity: 0.45; }
+
+.tv-hero orbitly-micro-card,
+.tv-upcoming-row orbitly-micro-card {
+  height: 100%;
+  width: auto;
+  max-width: 100%;
+  aspect-ratio: 172 / 320;
+}
+
+.tv-upcoming-row orbitly-micro-card { box-shadow: 0 0 0 1px #1b2a44; }
+
+.tv-upcoming { flex: 0 0 auto; }
+
+.tv.is-detail .tv-upcoming { display: none; }
+
+.tv-upcoming-label {
+  margin: 0 0 0.5vh;
+  text-align: center;
+  color: #7f93b0;
+  font-size: clamp(16px, 2vh, 28px);
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.tv-upcoming-row {
+  height: clamp(96px, 14vh, 168px);
+  display: flex;
+  justify-content: center;
+  gap: 1vw;
+}
+
+.tv-controls {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 2vw;
+}
+
+.tv-count {
+  margin: 0;
+  min-width: 5ch;
+  color: #7f93b0;
+  font-size: clamp(18px, 2.4vh, 32px);
+  font-variant-numeric: tabular-nums;
+}
+
+.tv-button {
+  appearance: none;
+  background: #10203a;
+  color: #ffffff;
+  border: 3px solid #1b2a44;
+  border-radius: 14px;
+  min-width: 8rem;
+  min-height: 3.2rem;
+  padding: 0.45em 1.3em;
+  font: 600 clamp(20px, 2.6vh, 36px)/1.1 Montserrat, "Segoe UI", system-ui, sans-serif;
+}
+
+.tv-button-leave { border-color: #38d6ff; }
+
+.tv-hero:focus,
+.tv-button:focus,
+.tv.is-stage .tv-hero,
+.tv.is-pause #tv-pause,
+.tv.is-stay #tv-stay,
+.tv.is-leave #tv-leave {
+  outline: 4px solid #38d6ff;
+  outline-offset: 8px;
+}
+
+.tv-exit {
+  position: fixed;
+  inset: 0;
+  z-index: 5;
+  padding: 5%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(3, 10, 26, 0.88);
+}
+
+.tv-exit[hidden] { display: none; }
+
+.tv-exit-card {
+  width: min(920px, 100%);
+  padding: 4vh 4vw;
+  text-align: center;
+  background: #071526;
+  border: 2px solid #1b2a44;
+  border-radius: 20px;
+}
+
+.tv-exit-card h1 {
+  margin: 0;
+  font-size: clamp(40px, 6vh, 84px);
+  font-weight: 700;
+}
+
+.tv-exit-actions {
+  display: flex;
+  justify-content: center;
+  gap: 2vw;
+  margin-top: 4vh;
+}
+
+.tv-exit-actions .tv-button {
+  min-width: 12rem;
+  min-height: 4.2rem;
+  font-size: clamp(24px, 3vh, 42px);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tv-hero { transition: none; }
+}

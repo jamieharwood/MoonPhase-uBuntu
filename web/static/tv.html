@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Orbitly</title>
+  <meta name="robots" content="noindex">
+  <meta name="theme-color" content="#030a1a">
+  <link rel="icon" href="/favicon.svg">
+  <link rel="stylesheet" href="tv.css?v=1">
+</head>
+<body>
+  <div id="tv" class="tv">
+    <header class="tv-bar">
+      <div class="tv-brand">
+        <span class="tv-name">Orbitly</span>
+        <span class="tv-live" data-i18n="tv_almost">almost live</span>
+      </div>
+      <time id="tv-clock" class="tv-clock"></time>
+    </header>
+    <main id="tv-stage" class="tv-stage">
+      <div id="tv-hero" class="tv-hero" tabindex="0" data-i18n-aria="tv_stage" aria-label="Current card"></div>
+    </main>
+    <section id="tv-upcoming" class="tv-upcoming" data-i18n-aria="tv_upcoming" aria-label="Coming up">
+      <p class="tv-upcoming-label" data-i18n="tv_upcoming">Coming up</p>
+      <div id="tv-upcoming-row" class="tv-upcoming-row"></div>
+    </section>
+    <div class="tv-controls">
+      <p id="tv-count" class="tv-count">1 / 17</p>
+      <button type="button" id="tv-pause" class="tv-button" data-i18n="tv_pause">Pause</button>
+    </div>
+    <div id="tv-exit" class="tv-exit" hidden>
+      <div class="tv-exit-card" role="dialog" aria-labelledby="tv-exit-title">
+        <h1 id="tv-exit-title" data-i18n="tv_exit_title">Exit Orbitly?</h1>
+        <div class="tv-exit-actions">
+          <button type="button" id="tv-stay" class="tv-button" data-i18n="tv_exit_stay">Stay</button>
+          <button type="button" id="tv-leave" class="tv-button tv-button-leave" data-i18n="tv_exit_leave">Exit</button>
+        </div>
+      </div>
+    </div>
+  </div>
+  <script src="i18n.js?v=36"></script>
+  <script src="compact-cards.js?v=2"></script>
+  <script src="micro-card.js?v=3"></script>
+  <script src="tv.js?v=1"></script>
+</body>
+</html>

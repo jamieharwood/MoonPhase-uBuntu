@@ -13,9 +13,14 @@
     Positions are checked against NASA JPL Horizons.</p>
   </description>
   <launchable type="desktop-id">io.github.jamieharwood.MoonPhase.desktop</launchable>
-  <url type="homepage">https://github.com/jamieharwood/MoonPhase-uBuntu</url>
+  <url type="homepage">https://getorbitly.app</url>
   <content_rating type="oars-1.1"/>
   <releases>
+    <release version="1.11.0" date="2026-12-17">
+      <description>
+        <p>The window is the Orbitly website, shown with WebKitGTK, so the desktop matches the site. Almost live public feeds come from getorbitly.app. Notifications cover geomagnetic storms, full moons, meteor shower peaks and bright satellite passes. No account, no adverts, no tracking.</p>
+      </description>
+    </release>
     <release version="1.10.0" date="2026-12-10">
       <description>
         <p>From the web dashboard:</p>

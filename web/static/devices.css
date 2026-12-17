@@ -1,0 +1,249 @@
+/* Devices page and the virtual display. The micro-card itself is styled in its shadow root. */
+
+a.tour-btn { text-decoration: none; }
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  border: 0;
+}
+
+.devices-main {
+  max-width: 1100px;
+  margin: 0 auto;
+  padding: 1.25rem 1rem 3rem;
+}
+
+.devices-lead {
+  color: var(--text-secondary);
+  max-width: 40rem;
+  line-height: 1.45;
+}
+
+.key-card, .pair-card, .device {
+  background: var(--bg-card);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 1rem 1.1rem;
+  margin: 1rem 0;
+}
+
+.key-card h2, .pair-card h2, .device h2 {
+  margin: 0 0 0.35rem;
+  font-size: 1rem;
+}
+
+.key-hint, .pair-card p, .device .meta {
+  color: var(--text-secondary);
+  font-size: 0.85rem;
+  line-height: 1.4;
+}
+
+.key-value {
+  font-family: var(--font-mono);
+  font-size: 0.8rem;
+  word-break: break-all;
+  margin: 0.6rem 0;
+}
+
+.key-actions, .device-actions, .pair-row, .slot-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  align-items: center;
+}
+
+.key-actions button, .device-actions button, .pair-row button, .slot-row a, .slot-row button, .virtual-list a, .virtual-list button, .text-btn {
+  font: inherit;
+  font-size: 0.8rem;
+  color: var(--text-primary);
+  background: transparent;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  padding: 0.35rem 0.75rem;
+  cursor: pointer;
+  text-decoration: none;
+}
+
+.key-actions button.danger, .device-actions button.danger, .virtual-list button.danger {
+  border-color: var(--accent-red);
+  color: var(--accent-red);
+}
+
+.pair-row input, .key-actions input, .device-name {
+  font: inherit;
+  font-family: var(--font-mono);
+  background: var(--bg-deep);
+  color: var(--text-primary);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 0.4rem 0.6rem;
+}
+
+.pair-row input { letter-spacing: 0.14em; text-transform: uppercase; width: 9rem; }
+
+.status {
+  min-height: 1.2rem;
+  color: var(--text-glow);
+  font-size: 0.85rem;
+}
+
+.device-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+  gap: 1rem;
+}
+
+.device { display: grid; grid-template-columns: 120px 1fr; gap: 0.8rem; align-items: start; }
+.device-preview { width: 120px; }
+.device-preview orbitly-micro-card { width: 120px; height: auto; aspect-ratio: 172 / 320; }
+.device-preview.is-stale { opacity: 0.45; }
+.device .badge {
+  display: inline-block;
+  margin-left: 0.35rem;
+  font-size: 0.68rem;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--text-secondary);
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  padding: 0.05rem 0.4rem;
+}
+
+.virtual-heading {
+  margin: 0.9rem 0 0.35rem;
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: var(--text-secondary);
+}
+
+.virtual-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 0.4rem;
+}
+
+.virtual-list li {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem 0.75rem;
+  align-items: center;
+}
+
+.virtual-slot {
+  min-width: 4.5rem;
+  color: var(--text-secondary);
+  font-variant-numeric: tabular-nums;
+}
+
+.virtual-name { font-weight: 600; }
+.virtual-badge {
+  font-size: 0.68rem;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--text-secondary);
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  padding: 0.05rem 0.4rem;
+}
+.virtual-actions {
+  margin-left: auto;
+  display: inline-flex;
+  gap: 0.35rem;
+  align-items: center;
+}
+
+.qr-wrap { margin-top: 0.6rem; }
+.qr-wrap canvas { background: #fff; border-radius: 8px; }
+
+/* Virtual display, full screen, the same job as a board. */
+body.board {
+  margin: 0;
+  min-height: 100vh;
+  background: #030a1a;
+  color: #c8dff0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.75rem;
+}
+body.board .stage {
+  width: min(100vw, calc(100vh * 172 / 320));
+  height: min(100vh, calc(100vw * 320 / 172));
+  max-height: calc(100vh - 4.5rem);
+  touch-action: none;
+}
+body.board .stage orbitly-micro-card { width: 100%; height: 100%; }
+body.board .board-caption, body.board .pair-panel p, body.board .wait-panel p {
+  margin: 0;
+  text-align: center;
+  color: #7f93b0;
+  font-family: system-ui, sans-serif;
+}
+body.board .pair-panel, body.board .wait-panel { text-align: center; padding: 1rem; }
+body.board .pair-code {
+  font-family: ui-monospace, monospace;
+  font-size: 1.8rem;
+  letter-spacing: 0.18em;
+  color: #38d6ff;
+  margin: 0.4rem 0;
+}
+body.board button {
+  font: inherit;
+  font-size: 0.95rem;
+  color: #c8dff0;
+  background: transparent;
+  border: 1px solid #1b2a44;
+  border-radius: 999px;
+  padding: 0.55rem 0.95rem;
+  cursor: pointer;
+}
+body.board .note {
+  position: fixed;
+  left: 50%;
+  bottom: 1rem;
+  transform: translateX(-50%);
+  background: #071526;
+  color: #c8dff0;
+  border: 1px solid #1b2a44;
+  border-radius: 999px;
+  padding: 0.4rem 0.8rem;
+  font-size: 0.85rem;
+}
+html[data-night="on"] body.board { background: #000; }
+html[data-night="on"] body.board .pair-code,
+html[data-night="on"] body.board .note,
+html[data-night="on"] body.board button { color: #d0d0d0; border-color: #3c3c3c; background: #161616; }
+
+#compact-btn, #devices-link { max-width: 12rem; }
+/* .tour-btn { display: inline-flex } beats the hidden attribute. SHOW_DEVICES_LINK in index.html sets it. */
+#devices-link[hidden] { display: none !important; }
+
+.compact-grid {
+  display: grid;
+  /* One column on a Z Fold cover (~344px); several once the inner screen or a desktop is wide enough. */
+  grid-template-columns: repeat(auto-fill, minmax(min(172px, 100%), 220px));
+  gap: 1rem 0.9rem;
+  justify-content: center;
+  padding: 1rem max(0.75rem, env(safe-area-inset-right)) 3rem max(0.75rem, env(safe-area-inset-left));
+}
+@media (max-width: 420px) {
+  .compact-grid { grid-template-columns: minmax(0, 240px); }
+}
+/* display:grid above overrides the hidden attribute. */
+.compact-grid[hidden] { display: none; }
+.compact-grid orbitly-micro-card { width: 100%; min-width: 0; height: auto; aspect-ratio: 172 / 320; }
+html[data-compact="on"] main.card-grid { display: none; }
+
+@media (max-width: 640px) {
+  .device { grid-template-columns: 96px 1fr; }
+  .device-preview, .device-preview orbitly-micro-card { width: 96px; }
+}

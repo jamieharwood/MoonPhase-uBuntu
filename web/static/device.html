@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <title>Orbitly display</title>
+  <meta name="robots" content="noindex">
+  <meta name="theme-color" content="#030a1a">
+  <link rel="icon" href="/favicon.ico">
+  <script>
+    try { if (localStorage.getItem('orbitly.night') === 'on') document.documentElement.setAttribute('data-night', 'on'); } catch (e) {}
+  </script>
+  <link rel="stylesheet" href="style.css?v=27">
+  <link rel="stylesheet" href="devices.css?v=5">
+</head>
+<body class="board">
+  <section class="pair-panel" id="pair-panel" hidden>
+    <p data-i18n="board_pair_title">Pair this display</p>
+    <canvas id="pair-qr" width="220" height="220" aria-hidden="true"></canvas>
+    <p class="pair-code" id="pair-code"></p>
+    <p data-i18n="board_pair_hint">On the Devices page, scan this code or type it. The owner key stays in that browser.</p>
+  </section>
+  <section class="wait-panel" id="wait-panel" hidden>
+    <p data-i18n="board_waiting">Waiting for a card</p>
+    <p id="wait-place"></p>
+  </section>
+  <section class="wait-panel" id="busy-panel" hidden>
+    <p id="busy-message" role="status" data-i18n="board_already_open">This display is already open in another tab</p>
+    <p><button type="button" id="busy-next" data-i18n="board_open_next">Open the next free slot</button></p>
+    <p id="busy-none" hidden data-i18n="board_no_slot">No free slot on this browser</p>
+  </section>
+  <section class="wait-panel" id="removed-panel" hidden>
+    <p role="status" data-i18n="board_removed">This display was removed</p>
+  </section>
+  <div class="stage" id="stage" hidden>
+    <orbitly-micro-card id="card"></orbitly-micro-card>
+  </div>
+  <p class="board-caption" id="caption"></p>
+  <p class="note" id="note" hidden></p>
+  <div class="night-filter night-filter-grey" aria-hidden="true"></div>
+  <div class="night-filter night-filter-red" aria-hidden="true"></div>
+  <script src="vendor/qrcode.js?v=1"></script>
+  <script src="i18n.js?v=36"></script>
+  <script src="device-slots.js?v=2"></script>
+  <script src="micro-card.js?v=3"></script>
+  <script src="device.js?v=3"></script>
+</body>
+</html>

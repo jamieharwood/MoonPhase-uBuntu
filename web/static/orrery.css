@@ -1,0 +1,251 @@
+/* Solar System in Motion. The viewport stays pure black in every theme. */
+
+.orrery {
+  margin: 0 0 0.95rem;
+}
+
+.orrery-stage {
+  position: relative;
+  height: 252px;
+  background: #000;
+  border-radius: 4px;
+  overflow: hidden;
+  user-select: none;
+  touch-action: none;
+}
+
+.orrery-canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  background: #000;
+  cursor: grab;
+  /* Pinch and wheel zoom the solar system; the browser must not pan or zoom the page. */
+  touch-action: none;
+  overscroll-behavior: none;
+}
+
+.orrery-canvas:active { cursor: grabbing; }
+
+.orrery-hint {
+  position: absolute;
+  left: 0.6rem;
+  bottom: 0.45rem;
+  margin: 0;
+  font-family: "Helvetica Neue", Helvetica, Arial, sans-serif;
+  font-size: 0.62rem;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: rgba(255, 255, 255, 0.45);
+  pointer-events: none;
+}
+
+.orrery-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem;
+  margin-top: 0.5rem;
+}
+
+.orrery-cluster {
+  display: inline-flex;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  overflow: hidden;
+}
+
+.orrery-btn {
+  appearance: none;
+  background: transparent;
+  border: none;
+  border-right: 1px solid var(--border);
+  color: var(--text-secondary);
+  font-family: var(--font-mono);
+  font-size: 0.62rem;
+  letter-spacing: 0.03em;
+  padding: 0.34rem 0.48rem;
+  cursor: pointer;
+  line-height: 1.15;
+}
+
+.orrery-cluster .orrery-btn:last-child { border-right: none; }
+
+.orrery-btn:hover { color: var(--text-primary); background: rgba(122, 168, 204, 0.12); }
+
+.orrery-btn[aria-pressed="true"] {
+  background: var(--text-secondary);
+  color: var(--bg-deep);
+  font-weight: bold;
+}
+
+.orrery-play,
+.orrery-today {
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  border-right: 1px solid var(--border);
+}
+
+.orrery-scrub {
+  flex: 1 1 12rem;
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-width: 9.5rem;
+}
+
+.orrery-date {
+  font-family: "Helvetica Neue", Helvetica, Arial, sans-serif;
+  font-size: 0.74rem;
+  color: var(--text-primary);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.orrery-scrub input[type="range"] {
+  flex: 1 1 auto;
+  min-width: 4.5rem;
+  accent-color: #e4c27a;
+  margin: 0;
+}
+
+.orrery-planets {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.3rem;
+  margin-top: 0.45rem;
+}
+
+.orrery-planet {
+  appearance: none;
+  font-family: "Helvetica Neue", Helvetica, Arial, sans-serif;
+  font-size: 0.68rem;
+  letter-spacing: 0.02em;
+  padding: 0.22rem 0.5rem;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: transparent;
+  color: var(--text-secondary);
+  cursor: pointer;
+  line-height: 1.2;
+}
+
+.orrery-planet:hover { color: var(--text-primary); }
+
+.orrery-planet.is-selected {
+  color: var(--text-primary);
+  border-color: #c9a15b;
+  background: color-mix(in srgb, #e4c27a 16%, transparent);
+}
+
+.orrery-hud {
+  margin-top: 0.5rem;
+  padding: 0.7rem 0.8rem 0.6rem;
+  background: #000;
+  color: #fff;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  font-family: "Helvetica Neue", Helvetica, Arial, sans-serif;
+}
+
+.orrery-hud[hidden] { display: none; }
+
+.orrery-hud-name {
+  margin: 0 0 0.45rem;
+  font-size: 0.92rem;
+  font-weight: 600;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+}
+
+.orrery-hud-note {
+  margin: -0.2rem 0 0.5rem;
+  font-size: 0.66rem;
+  font-weight: 500;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: #cbb59a;
+}
+
+.orrery-hud-note[hidden] { display: none; }
+
+.orrery-hud-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.4rem 1rem;
+  margin: 0;
+}
+
+.orrery-hud-grid div { min-width: 0; }
+
+.orrery-hud-grid dt {
+  margin: 0;
+  font-size: 0.62rem;
+  font-weight: 500;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: rgba(255, 255, 255, 0.55);
+}
+
+.orrery-hud-grid dd {
+  margin: 0.1rem 0 0;
+  font-size: 0.86rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.orrery-hud-wide { grid-column: 1 / -1; }
+
+.orrery-btn:focus-visible,
+.orrery-planet:focus-visible,
+.orrery-canvas:focus-visible,
+.orrery-scrub input:focus-visible {
+  outline: 2px solid var(--text-glow);
+  outline-offset: 2px;
+}
+
+#card-solar.is-maximized .orrery {
+  flex: 1 0 auto;
+  display: flex;
+  flex-direction: column;
+}
+
+#card-solar.is-maximized .orrery-stage {
+  height: min(58vh, 640px);
+  min-height: 280px;
+}
+
+#card-solar.is-maximized .orrery-controls { margin-top: 0.65rem; }
+
+#card-solar.is-maximized .orrery-hud-grid {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+
+#card-solar.is-maximized .orrery-hud-wide { grid-column: auto; }
+
+@media (max-width: 720px) {
+  .orrery-stage { height: 220px; }
+  #card-solar.is-maximized .orrery-hud-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  #card-solar.is-maximized .orrery-hud-wide { grid-column: 1 / -1; }
+}
+
+/* Night mode: gold, white and cyan accents drop to the dashboard greys. */
+html[data-night="on"] .orrery-hint { color: rgba(184, 184, 184, 0.7); }
+
+html[data-night="on"] .orrery-btn:hover { background: rgba(255, 255, 255, 0.06); }
+
+html[data-night="on"] .orrery-scrub input[type="range"] { accent-color: #bdbdbd; }
+
+html[data-night="on"] .orrery-planet.is-selected {
+  border-color: #8a8a8a;
+  background: rgba(255, 255, 255, 0.06);
+}
+
+html[data-night="on"] .orrery-hud {
+  color: var(--text-primary);
+  border-color: var(--border);
+}
+
+html[data-night="on"] .orrery-hud-name { color: var(--text-glow); }
+html[data-night="on"] .orrery-hud-note { color: var(--text-secondary); }
+html[data-night="on"] .orrery-hud-grid dt { color: var(--text-secondary); }
