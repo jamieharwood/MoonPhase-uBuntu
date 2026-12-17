@@ -9,8 +9,8 @@ rebuilt with `python3 store-src/make_snap_graphics.py`.
 |---|---|
 | Snap icon | `icon-512.png` (or `icon-256.png`) |
 | Title | Orbitly |
-| Category | Science |
-| Second category | Education |
+| Category | Education |
+| Second category | Science (the store keeps the two in alphabetical order) |
 | Video | (leave empty) |
 | Images | In order: `screenshot-1-overview.png`, `screenshot-2-solar-system.png`, `screenshot-3-night-mode.png`, `screenshot-4-solar-eclipse.png`, `screenshot-5-main-menu.png` (the store's limit is five) |
 | Featured banner | `banner.png` (2160 × 720) |
