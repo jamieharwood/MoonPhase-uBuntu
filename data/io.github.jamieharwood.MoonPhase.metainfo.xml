@@ -16,9 +16,21 @@
   <url type="homepage">https://getorbitly.app</url>
   <content_rating type="oars-1.1"/>
   <releases>
+    <release version="1.11.1" date="2026-12-17">
+      <description>
+        <p>Night mode works again: the window turns red on black instead of solid red. WebKitGTK does not blend the website's red layer, so the desktop window now makes the red with one filter of its own.</p>
+      </description>
+    </release>
     <release version="1.11.0" date="2026-12-17">
       <description>
         <p>The window is the Orbitly website, shown with WebKitGTK, so the desktop matches the site. Almost live public feeds come from getorbitly.app. Notifications cover geomagnetic storms, full moons, meteor shower peaks and bright satellite passes. No account, no adverts, no tracking.</p>
+        <ul>
+          <li>The pages are served on this computer; visit analytics and third-party requests stay off</li>
+          <li>Chart.js ships with the app, so the Moon, Earth figures, History and Compact work without a CDN</li>
+          <li>Drop-down menus and inputs follow the theme, and the titlebar has minimize, maximize and close (hidden in full screen)</li>
+          <li>The window fits the monitor</li>
+          <li>The footer's Ko-fi, sponsor and Snap Store badges are drawn locally; their links open in your browser</li>
+        </ul>
       </description>
     </release>
     <release version="1.10.0" date="2026-12-10">

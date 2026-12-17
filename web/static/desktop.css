@@ -108,3 +108,23 @@ button {
   outline: 2px solid var(--text-glow, #00d4ff);
   outline-offset: 2px;
 }
+
+/* Night mode. The site turns the page red with a #ff0000 layer in
+   mix-blend-mode: multiply over a grey backdrop-filter layer. WebKitGTK's
+   compositor does not blend that layer, so the whole window went solid red,
+   and a second backdrop layer does not see the first one's result. So the grey
+   layer does it all with one backdrop filter and the red layer is hidden. On
+   the grey image, sepia and hue-rotate add a colour cast and saturate pushes
+   green and blue below zero, where they clamp. WebKit rounds to 8 bits between
+   steps, so it is done in two milder stages: one big saturate would also
+   magnify the rounding in dark greys into a violet tint. The result is red at
+   about 0.85 of each pixel's grey brightness, as on the web, with no green or
+   blue. tests/test_webshell.py replays the chain. */
+html[data-night="on"] .night-filter-grey {
+  -webkit-backdrop-filter: grayscale(1) brightness(0.45) sepia(1) hue-rotate(-35.7deg) saturate(2.8) brightness(0.226) hue-rotate(1deg) saturate(9.4);
+  backdrop-filter: grayscale(1) brightness(0.45) sepia(1) hue-rotate(-35.7deg) saturate(2.8) brightness(0.226) hue-rotate(1deg) saturate(9.4);
+}
+
+html[data-night="on"] .night-filter-red {
+  display: none;
+}

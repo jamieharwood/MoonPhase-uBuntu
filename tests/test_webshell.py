@@ -1,7 +1,9 @@
 """The WebKit shell's server, tracking block, notification bridge and Snap metadata."""
 
 import json
+import math
 import os
+import re
 import sys
 import threading
 import unittest
@@ -296,6 +298,63 @@ class SnapMetadata(unittest.TestCase):
         description = yaml.safe_load(snap)["description"]
         errors.extend(snapcheck.validate_listing(listing, description))
         self.assertEqual(errors, [])
+
+
+def _css_filter_matrix(name, arg):
+    """The colour matrix of one CSS filter function (Filter Effects spec)."""
+    if name == "grayscale":
+        return _css_filter_matrix("saturate", 1 - arg)
+    if name == "brightness":
+        return [[arg, 0, 0], [0, arg, 0], [0, 0, arg]]
+    if name == "sepia":
+        return [[0.393 + 0.607 * (1 - arg), 0.769 - 0.769 * (1 - arg), 0.189 - 0.189 * (1 - arg)],
+                [0.349 - 0.349 * (1 - arg), 0.686 + 0.314 * (1 - arg), 0.168 - 0.168 * (1 - arg)],
+                [0.272 - 0.272 * (1 - arg), 0.534 - 0.534 * (1 - arg), 0.131 + 0.869 * (1 - arg)]]
+    if name == "saturate":
+        s = arg
+        return [[0.213 + 0.787 * s, 0.715 - 0.715 * s, 0.072 - 0.072 * s],
+                [0.213 - 0.213 * s, 0.715 + 0.285 * s, 0.072 - 0.072 * s],
+                [0.213 - 0.213 * s, 0.715 - 0.715 * s, 0.072 + 0.928 * s]]
+    if name == "hue-rotate":
+        c, s = math.cos(math.radians(arg)), math.sin(math.radians(arg))
+        return [[0.213 + c * 0.787 - s * 0.213, 0.715 - c * 0.715 - s * 0.715, 0.072 - c * 0.072 + s * 0.928],
+                [0.213 - c * 0.213 + s * 0.143, 0.715 + c * 0.285 + s * 0.140, 0.072 - c * 0.072 - s * 0.283],
+                [0.213 - c * 0.213 - s * 0.787, 0.715 - c * 0.715 + s * 0.715, 0.072 + c * 0.928 + s * 0.072]]
+    raise AssertionError(f"unexpected filter function {name}")
+
+
+def _night_chain(css, layer):
+    block = re.search(r'html\[data-night="on"\] \.night-filter-' + layer + r" \{(.*?)\}", css, re.S).group(1)
+    value = re.search(r"(?<!-)backdrop-filter:\s*([^;]+);", block).group(1)
+    self_check = re.search(r"-webkit-backdrop-filter:\s*([^;]+);", block).group(1)
+    assert value == self_check, layer
+    return [(name, float(arg)) for name, arg in re.findall(r"([a-z-]+)\(([-0-9.]+)(?:deg)?\)", value)]
+
+
+class DesktopNightModeTest(unittest.TestCase):
+    """WebKitGTK does not composite mix-blend-mode, so desktop.css makes night mode red with
+    one backdrop filter. WebKit rounds to 8 bits after each function; this replays that."""
+
+    def setUp(self):
+        root = Path(__file__).resolve().parents[1]
+        self.css = (root / "web" / "desktop.css").read_text(encoding="utf-8")
+        self.assertEqual(self.css, (root / "web" / "static" / "desktop.css").read_text(encoding="utf-8"))
+        self.chain = _night_chain(self.css, "grey")
+
+    def test_the_blended_red_layer_is_hidden(self):
+        block = re.search(r'\.night-filter-red \{(.*?)\}', self.css, re.S).group(1)
+        self.assertIn("display: none", block)
+
+    def test_every_grey_becomes_pure_red_of_the_same_brightness(self):
+        for level in range(256):
+            v = [level / 255] * 3
+            for name, arg in self.chain:
+                m = _css_filter_matrix(name, arg)
+                v = [round(min(1, max(0, sum(m[i][j] * v[j] for j in range(3)))) * 255) / 255 for i in range(3)]
+            r, g, b = (round(x * 255) for x in v)
+            self.assertLessEqual(g, 1, level)
+            self.assertLessEqual(b, 1, level)
+            self.assertLessEqual(abs(r - 0.85 * level), 12, level)
 
 
 if __name__ == "__main__":

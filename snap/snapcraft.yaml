@@ -1,7 +1,7 @@
 name: orbitly # snap names are lowercase; register it with 'snapcraft register orbitly'
 title: Orbitly
 base: core24
-version: '1.11.0'
+version: '1.11.1'
 license: MIT
 contact: https://github.com/jamieharwood/MoonPhase-uBuntu/issues
 summary: "Almost live night-sky dashboard: Moon, storms, sky events and people in space"
