@@ -59,6 +59,17 @@ def _replace_once(text: str, start: str, end: str, replacement: str, label: str)
 def patch_app_js(text: str) -> str:
     text = _replace_once(text, REPORT_VISIT_START, REPORT_VISIT_END, REPORT_VISIT_REPLACEMENT, "visit analytics")
     text = text.replace(SW_OLD, SW_NEW)
+    # Chart.js is loaded first. If it is missing, new Chart() used to abort the
+    # rest of this file: the Moon drawing, Earth fields, History and Compact.
+    unguarded = "    var ctx = document.getElementById('history-chart');\n    if (!ctx) return;\n"
+    guarded = (
+        "    var ctx = document.getElementById('history-chart');\n"
+        "    if (!ctx || typeof Chart !== 'function') return;\n"
+    )
+    if unguarded in text:
+        text = text.replace(unguarded, guarded, 1)
+    if "history-chart" in text and "typeof Chart !== 'function'" not in text:
+        raise SystemExit("history chart is not guarded")
     if "serviceWorker.register" in text:
         raise SystemExit("service worker registration is still in app.js")
     if "/api/hello" in text:
@@ -73,6 +84,14 @@ def patch_meteors_js(text: str) -> str:
 
 
 def patch_index_html(text: str) -> str:
+    # Chart.js is the only script the site loads from a CDN. The desktop window
+    # cannot fetch that host, so the copy in vendor/ is used instead.
+    text = text.replace(
+        "https://cdn.jsdelivr.net/npm/chart.js@4.5.1/dist/chart.umd.min.js",
+        "vendor/chart.umd.min.js",
+    )
+    if "cdn.jsdelivr.net" in text:
+        raise SystemExit("a jsDelivr script is still in index.html")
     text = text.replace("var SHOW_DEVICES_LINK = true;", "var SHOW_DEVICES_LINK = false;")
     if "var SHOW_DEVICES_LINK = false;" not in text:
         raise SystemExit("Devices link flag is missing")

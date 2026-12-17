@@ -168,6 +168,26 @@ def user_script() -> str:
   DesktopNotification.permission = 'granted';
   DesktopNotification.requestPermission = function () {{ return Promise.resolve('granted'); }};
   window.Notification = DesktopNotification;
+  // Greenwich until the reader saves a place. Tonight's chart, passes and
+  // moonrise need an observer, and the coordinates never leave this computer.
+  try {{
+    if (!localStorage.getItem('orbitly.location')) {{
+      localStorage.setItem('orbitly.location', JSON.stringify({{
+        lat: 51.4769, lon: 0, source: 'manual', name: 'Greenwich',
+        savedAt: new Date().toISOString()
+      }}));
+    }}
+  }} catch (e) {{}}
+  window.addEventListener('error', function (event) {{
+    post({{ type: 'console', level: 'error', text: String(event.message || 'error') }});
+  }});
+  if (window.console && console.error) {{
+    var origError = console.error.bind(console);
+    console.error = function () {{
+      try {{ post({{ type: 'console', level: 'error', text: Array.prototype.join.call(arguments, ' ') }}); }} catch (e) {{}}
+      return origError.apply(console, arguments);
+    }};
+  }}
   document.addEventListener('click', function (event) {{
     var node = event.target;
     while (node && node.tagName !== 'A') node = node.parentNode;
