@@ -33,7 +33,7 @@ sudo apt install python3-gi gir1.2-gtk-4.0 gir1.2-adw-1 gir1.2-webkit-6.0 libweb
 ./moonphase-ubuntu
 ```
 
-`packaging/build-deb.sh` builds `dist/moonphase-ubuntu_1.11.1_all.deb`.
+`packaging/build-deb.sh` builds `dist/moonphase-ubuntu_1.11.2_all.deb`.
 The snap is `snap/snapcraft.yaml` (core24). Build it on Ubuntu 24.04 with snapcraft so
 `libwebkitgtk-6.0-4` matches the gnome extension. WebKit's own sandbox is turned off
 inside the snap because the snap is already strictly confined.

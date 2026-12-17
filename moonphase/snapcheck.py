@@ -27,8 +27,8 @@ def validate_snapcraft(text: str) -> list[str]:
 
     if data.get("name") != "orbitly":
         errors.append("name must be orbitly")
-    if str(data.get("version")) != "1.11.1":
-        errors.append("version must be 1.11.1")
+    if str(data.get("version")) != "1.11.2":
+        errors.append("version must be 1.11.2")
     if data.get("website") != "https://getorbitly.app":
         errors.append("website must be https://getorbitly.app")
     for key in ("source-code", "issues", "contact"):
