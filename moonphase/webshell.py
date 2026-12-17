@@ -14,7 +14,14 @@ gi.require_version("Adw", "1")
 gi.require_version("WebKit", "6.0")
 from gi.repository import Adw, Gdk, Gio, GLib, Gtk, WebKit  # noqa: E402
 
-from .shellbridge import external_url, parse_bridge_message, request_blocked, user_script
+from .shellbridge import (
+    color_scheme_for,
+    decoration_layout,
+    external_url,
+    parse_bridge_message,
+    request_blocked,
+    user_script,
+)
 from .webserver import OrbitlyServer, data_directories
 
 log = logging.getLogger(__name__)
@@ -23,7 +30,24 @@ CHROME = "#030a1a"
 DEFAULT_WIDTH = 1280
 DEFAULT_HEIGHT = 860
 CSS = b"""
-window { background: #030a1a; }
+window, headerbar, .top-bar {
+  background: #030a1a;
+  color: #c8dff0;
+}
+headerbar {
+  border-bottom: 1px solid #0d2a4a;
+  min-height: 46px;
+}
+headerbar windowcontrols button,
+headerbar button {
+  color: #c8dff0;
+  min-width: 36px;
+  min-height: 36px;
+}
+headerbar windowcontrols button:hover,
+headerbar button:hover {
+  background: #0a1e36;
+}
 """
 
 
@@ -77,6 +101,7 @@ class OrbitlyWindow(Adw.ApplicationWindow):
             self.get_display(), provider, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION)
         colour = Gdk.RGBA()
         colour.parse(CHROME)
+        Adw.StyleManager.get_default().set_color_scheme(Adw.ColorScheme.FORCE_DARK)
 
         data_dir, cache_dir = data_directories()
         session = WebKit.NetworkSession.new(data_dir, cache_dir)
@@ -115,7 +140,20 @@ class OrbitlyWindow(Adw.ApplicationWindow):
         self.webview = WebKit.WebView(user_content_manager=manager, network_session=session, settings=settings)
         self.webview.set_background_color(colour)
         self.webview.connect("decide-policy", self._on_policy)
-        self.set_content(_Page(self.webview))
+        self._header = Adw.HeaderBar()
+        self._header.set_show_back_button(False)
+        self._header.set_show_start_title_buttons(True)
+        self._header.set_show_end_title_buttons(True)
+        settings_gtk = Gtk.Settings.get_default()
+        layout = settings_gtk.get_property("gtk-decoration-layout") if settings_gtk is not None else None
+        self._header.set_decoration_layout(decoration_layout(layout))
+        self._header.set_title_widget(Gtk.Label(label="Orbitly", css_classes=["title"]))
+        toolbar = Adw.ToolbarView()
+        toolbar.add_top_bar(self._header)
+        toolbar.set_content(_Page(self.webview))
+        self._toolbar = toolbar
+        self.set_content(toolbar)
+        self.connect("notify::fullscreened", self._on_fullscreen)
 
         keys = Gtk.EventControllerKey()
         keys.set_propagation_phase(Gtk.PropagationPhase.CAPTURE)
@@ -147,6 +185,15 @@ class OrbitlyWindow(Adw.ApplicationWindow):
             self.webview.load_uri(self.server.origin + "/tv.html")
         return True
 
+    def _on_fullscreen(self, *_args) -> None:
+        """The titlebar is hidden only while the window is fullscreen."""
+        self._toolbar.set_reveal_top_bars(not self.is_fullscreen())
+
+    def _apply_scheme(self, scheme: str) -> bool:
+        choice = Adw.ColorScheme.FORCE_LIGHT if scheme == "light" else Adw.ColorScheme.FORCE_DARK
+        Adw.StyleManager.get_default().set_color_scheme(choice)
+        return False
+
     def _on_policy(self, _webview, decision, decision_type) -> bool:
         if decision_type not in (
             WebKit.PolicyDecisionType.NAVIGATION_ACTION,
@@ -175,6 +222,9 @@ class OrbitlyWindow(Adw.ApplicationWindow):
         if _log_page_message(raw):
             return
         payload = _page_payload(raw)
+        if payload and payload.get("type") == "scheme":
+            GLib.idle_add(self._apply_scheme, color_scheme_for(str(payload.get("value") or "")))
+            return
         message = parse_bridge_message(json.dumps(payload) if payload else raw)
         if not message:
             return

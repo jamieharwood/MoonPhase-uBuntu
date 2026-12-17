@@ -35,6 +35,40 @@ TRACKING_NEEDLES = (
 
 NOTIFY_TAGS = frozenset({"kp-storm", "full-moon-tonight", "full-moon-tomorrow"})
 LOCAL_HOSTS = frozenset({"127.0.0.1", "localhost"})
+# Themes whose pages are light. Native menus follow the same choice.
+LIGHT_THEMES = frozenset({"light", "mission", "daylight"})
+
+
+def color_scheme_for(theme: str | None) -> str:
+    """``light`` or ``dark`` for the active Orbitly theme."""
+    return "light" if (theme or "") in LIGHT_THEMES else "dark"
+
+
+_WINDOW_BUTTONS = ("minimize", "maximize", "close")
+
+
+def decoration_layout(user_layout: str | None) -> str:
+    """The desktop's button side, with minimize, maximize and close all present."""
+    text = (user_layout or "").strip() or ":close"
+    if ":" not in text:
+        text = ":" + text
+    start, _, end = text.partition(":")
+
+    def pieces(side: str) -> list[str]:
+        return [part for part in side.split(",") if part]
+
+    def with_window_buttons(side: str) -> str:
+        items = pieces(side)
+        extras = [part for part in items if part not in _WINDOW_BUTTONS]
+        return ",".join(extras + list(_WINDOW_BUTTONS))
+
+    start_buttons = [part for part in pieces(start) if part in _WINDOW_BUTTONS]
+    end_buttons = [part for part in pieces(end) if part in _WINDOW_BUTTONS]
+    if start_buttons and not end_buttons:
+        start = with_window_buttons(start)
+    elif end_buttons or not start_buttons:
+        end = with_window_buttons(end)
+    return f"{start}:{end}"
 
 
 def request_blocked(url: str) -> bool:
@@ -178,6 +212,18 @@ def user_script() -> str:
       }}));
     }}
   }} catch (e) {{}}
+  function reportScheme() {{
+    var theme = document.documentElement.getAttribute('data-theme') || 'dark';
+    var light = theme === 'light' || theme === 'mission' || theme === 'daylight';
+    post({{ type: 'scheme', value: light ? 'light' : 'dark' }});
+  }}
+  if (window.MutationObserver) {{
+    new MutationObserver(reportScheme).observe(document.documentElement, {{
+      attributes: true, attributeFilter: ['data-theme']
+    }});
+  }}
+  document.addEventListener('DOMContentLoaded', reportScheme);
+  reportScheme();
   window.addEventListener('error', function (event) {{
     post({{ type: 'console', level: 'error', text: String(event.message || 'error') }});
   }});

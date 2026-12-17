@@ -227,6 +227,33 @@ class BridgePayload(unittest.TestCase):
         self.assertEqual(_page_payload(json.dumps(inner)), {"type": "quit"})
 
 
+class Controls(unittest.TestCase):
+    def test_window_buttons_follow_the_desktop_and_include_all_three(self):
+        from moonphase.shellbridge import color_scheme_for, decoration_layout
+        self.assertEqual(decoration_layout(":close"), ":minimize,maximize,close")
+        self.assertEqual(decoration_layout("close:"), "minimize,maximize,close:")
+        self.assertEqual(decoration_layout("icon:minimize,close"), "icon:minimize,maximize,close")
+        self.assertEqual(decoration_layout(None), ":minimize,maximize,close")
+        self.assertEqual(color_scheme_for("light"), "light")
+        self.assertEqual(color_scheme_for("mission"), "light")
+        self.assertEqual(color_scheme_for("daylight"), "light")
+        self.assertEqual(color_scheme_for("neon"), "dark")
+        self.assertEqual(color_scheme_for(None), "dark")
+
+    def test_desktop_stylesheet_survives_and_styles_every_select(self):
+        root = Path(__file__).resolve().parents[1]
+        css = (root / "web" / "desktop.css").read_text(encoding="utf-8")
+        self.assertIn("color-scheme: dark", css)
+        self.assertIn("color-scheme: light", css)
+        self.assertIn("appearance: none", css)
+        self.assertIn("#071526", css)
+        self.assertIn("#c8dff0", css)
+        self.assertIn("select option", css)
+        html = (root / "web" / "static" / "index.html").read_text(encoding="utf-8")
+        self.assertIn('href="desktop.css"', html)
+        self.assertTrue((root / "web" / "static" / "desktop.css").is_file())
+
+
 class WindowSize(unittest.TestCase):
     def test_the_window_stays_within_the_monitor(self):
         from moonphase.webshell import fit_size
