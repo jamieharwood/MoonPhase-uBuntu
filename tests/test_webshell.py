@@ -13,7 +13,7 @@ from urllib.request import Request, urlopen
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
 
 from moonphase import shellbridge, snapcheck, webserver  # noqa: E402
-from scripts.patch_web import patch_app_js, patch_index_html, patch_meteors_js  # noqa: E402
+from scripts.patch_web import patch_app_js, patch_footer, patch_index_html, patch_meteors_js  # noqa: E402
 
 
 class Routes(unittest.TestCase):
@@ -126,6 +126,23 @@ class FrontendPatch(unittest.TestCase):
         self.assertIn("SHOW_DEVICES_LINK = false", html)
         self.assertIn("hidden", html)
         self.assertIn("pragma: allowlist secret", html)
+        footer = (
+            "<div class=\"footer-aside\">\n"
+            "<a href='https://ko-fi.com/example' class='footer-kofi'><img src='https://storage.ko-fi.com/cdn/kofi3.png'></a>\n"
+            "<iframe src=\"https://github.com/sponsors/example/button\"></iframe>\n"
+            "<a href=\"https://snapcraft.io/orbitly\" class=\"footer-snap\">"
+            "<img src=\"https://snapcraft.io/en/dark/install.svg\"></a>\n"
+            "</div>"
+        )
+        rewritten = patch_footer(footer)
+        self.assertNotIn("storage.ko-fi.com", rewritten)
+        self.assertNotIn("snapcraft.io/en/", rewritten)
+        self.assertNotIn("<iframe", rewritten)
+        self.assertIn("footer-badge footer-kofi", rewritten)
+        self.assertIn("footer-badge footer-sponsor", rewritten)
+        self.assertIn("https://github.com/sponsors/example'", rewritten)
+        self.assertIn("footer-badge footer-snap", rewritten)
+        self.assertEqual(patch_footer(rewritten), rewritten)
 
 
 class _Upstream(BaseHTTPRequestHandler):
@@ -252,6 +269,13 @@ class Controls(unittest.TestCase):
         html = (root / "web" / "static" / "index.html").read_text(encoding="utf-8")
         self.assertIn('href="desktop.css"', html)
         self.assertTrue((root / "web" / "static" / "desktop.css").is_file())
+        page = (root / "web" / "static" / "index.html").read_text(encoding="utf-8")
+        self.assertNotIn("storage.ko-fi.com", page)
+        self.assertNotIn("snapcraft.io/en/", page)
+        self.assertNotIn("<iframe", page)
+        self.assertIn("footer-badge footer-kofi", page)
+        self.assertIn("footer-badge footer-sponsor", page)
+        self.assertIn("footer-badge footer-snap", page)
 
 
 class WindowSize(unittest.TestCase):

@@ -67,3 +67,44 @@ textarea::placeholder {
 button {
   color: var(--text-primary, #c8dff0);
 }
+
+/* Footer badges. The website's images and sponsor frame come from other
+   hosts, which this window does not contact. */
+.footer-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  height: 32px;
+  padding: 0 0.7rem;
+  border-radius: 8px;
+  background: var(--bg-card, #071526);
+  border: 1px solid var(--border, #0d2a4a);
+  color: var(--text-primary, #c8dff0);
+  text-decoration: none;
+  font-size: 0.78rem;
+  font-weight: 650;
+  line-height: 1;
+  white-space: nowrap;
+}
+
+.footer-badge span {
+  color: var(--text-primary, #c8dff0);
+}
+
+.footer-badge svg {
+  display: block;
+  flex: none;
+}
+
+.footer-kofi svg { color: #ff8a84; }
+.footer-sponsor svg { color: #ff7aa2; }
+.footer-snap svg { color: #7ec8ff; }
+
+.footer-badge:hover {
+  background: var(--bg-card-hover, #0a1e36);
+}
+
+.footer-badge:focus-visible {
+  outline: 2px solid var(--text-glow, #00d4ff);
+  outline-offset: 2px;
+}
