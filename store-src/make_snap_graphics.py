@@ -2,7 +2,7 @@
 
 Run from the repo root:  python3 store-src/make_snap_graphics.py
 Inputs: the app's SVG icon, raw window captures (store-src/capture-*.png, taken with
-`import -window` on X11 of the 1.11 WebKitGTK window: the overview with a Saturn flyby and the
+`import -window` on X11 of the 1.11.2 WebKitGTK window, with its 1.10-style title bar: the overview with a Saturn flyby and the
 ISS passing, Solar System in Motion maximized on the inner planets, night mode with a James Webb
 flyby and a Starlink train, the 2 August 2027 total solar eclipse in German in Classic, and the
 main menu open in Neon) and the Barlow fonts (SIL OFL) also used by the Android watch face.
