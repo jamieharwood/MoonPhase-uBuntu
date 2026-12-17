@@ -8,7 +8,11 @@ policy and the injected script both follow.
 from __future__ import annotations
 
 import json
+import re
+from datetime import datetime, timezone
 from urllib.parse import urlparse
+
+from . import themes
 
 # Substrings that are never requested. Open-Meteo would carry the saved coordinates.
 TRACKING_NEEDLES = (
@@ -37,6 +41,72 @@ NOTIFY_TAGS = frozenset({"kp-storm", "full-moon-tonight", "full-moon-tomorrow"})
 LOCAL_HOSTS = frozenset({"127.0.0.1", "localhost"})
 # Themes whose pages are light. Native menus follow the same choice.
 LIGHT_THEMES = frozenset({"light", "mission", "daylight"})
+
+
+# Buttons in the page header that the title bar stands in for.
+SHELL_BUTTONS = ("menu-btn", "compact-btn", "tour-btn")
+LANGUAGES = ("en", "de", "es", "fr", "pt")
+_STAMP = re.compile(r"^(\d{4}-\d{2}-\d{2})T(\d{2}:\d{2}(?::\d{2})?)Z?$")
+
+
+def _text(value, limit: int = 60) -> str:
+    return " ".join(str(value or "").split())[:limit]
+
+
+def parse_chrome(payload: dict) -> dict:
+    """The page's state for the title bar, from a 'chrome' bridge message.
+
+    The page's 'dark' theme is the desktop's 'classic'. Unknown themes fall back
+    to classic and unknown languages to English. ``updated`` is the snapshot's
+    time in UTC, or None.
+    """
+    theme = str(payload.get("theme") or "dark")
+    theme = "classic" if theme == "dark" else theme
+    if themes.get(theme) is None:
+        theme = "classic"
+    lang = str(payload.get("lang") or "en").split("-")[0].lower()
+    if lang not in LANGUAGES:
+        lang = "en"
+    updated = None
+    match = _STAMP.match(str(payload.get("updated") or ""))
+    if match:
+        clock = match.group(2) if match.group(2).count(":") == 2 else match.group(2) + ":00"
+        try:
+            updated = datetime.fromisoformat(f"{match.group(1)}T{clock}").replace(tzinfo=timezone.utc)
+        except ValueError:
+            updated = None
+    return {
+        "theme": theme,
+        "night": payload.get("night") is True,
+        "lang": lang,
+        "updated": updated,
+        "dashboard": payload.get("dashboard") is True,
+        "menu": payload.get("menu") is True,
+        "compact": payload.get("compact") is True,
+        "tour": payload.get("tour") is True,
+        "compact_label": _text(payload.get("compactLabel")) or "Compact",
+        "compact_title": _text(payload.get("compactTitle"), 120),
+        "tour_label": _text(payload.get("tourLabel")) or "Tour",
+        "tour_title": _text(payload.get("tourTitle"), 120),
+    }
+
+
+def chrome_css(theme_key: str, night: bool = False) -> str:
+    """GTK CSS for the title bar in a page theme, as the 1.10 window drew it:
+    the theme's header colours and its rule under the bar. Night mode uses the
+    red night palette."""
+    t = themes.NIGHT if night else (themes.get(theme_key) or themes.get("classic"))
+    return f"""
+toolbarview > .top-bar, toolbarview > .top-bar headerbar, headerbar {{
+  background-color: {t.header_bg}; color: {t.header_fg}; box-shadow: none; }}
+toolbarview > .top-bar {{ border-bottom: {t.rule}; }}
+headerbar {{ min-height: 46px; border-bottom: none; }}
+headerbar .title, headerbar label {{ color: {t.header_fg}; }}
+headerbar .dim-label {{ color: {t.header_fg}; opacity: 0.8; }}
+headerbar button {{ color: {t.header_fg}; }}
+headerbar button:checked {{ background-color: alpha({t.header_fg}, 0.18); }}
+headerbar spinner {{ color: {t.header_fg}; }}
+"""
 
 
 def color_scheme_for(theme: str | None) -> str:
@@ -134,6 +204,7 @@ def parse_bridge_message(raw: str) -> dict | None:
 def user_script() -> str:
     """Runs before the page. Blocks foreign requests and bridges notifications and quit."""
     needles = json.dumps(list(TRACKING_NEEDLES))
+    buttons = json.dumps(list(SHELL_BUTTONS))
     return f"""
 (function () {{
   if (window.__orbitlyDesktop) return;
@@ -212,18 +283,69 @@ def user_script() -> str:
       }}));
     }}
   }} catch (e) {{}}
-  function reportScheme() {{
-    var theme = document.documentElement.getAttribute('data-theme') || 'dark';
-    var light = theme === 'light' || theme === 'mission' || theme === 'daylight';
-    post({{ type: 'scheme', value: light ? 'light' : 'dark' }});
+  function stamp() {{
+    var el = document.getElementById('last-updated');
+    var m = el && /(\\d{{4}}-\\d{{2}}-\\d{{2}})T(\\d{{2}}:\\d{{2}}(?::\\d{{2}})?)/.exec(el.textContent || '');
+    return m ? m[1] + 'T' + m[2] : '';
   }}
+  function button(id) {{ return document.getElementById(id); }}
+  function pressed(id) {{
+    var b = button(id);
+    return !!(b && b.getAttribute('aria-pressed') === 'true');
+  }}
+  function label(id) {{ var b = button(id); return b ? (b.textContent || '').trim() : ''; }}
+  function title(id) {{ var b = button(id); return b ? (b.getAttribute('title') || '') : ''; }}
+  var chromeQueued = false;
+  function reportChrome() {{
+    if (chromeQueued) return;
+    chromeQueued = true;
+    setTimeout(function () {{
+      chromeQueued = false;
+      var root = document.documentElement;
+      var theme = root.getAttribute('data-theme') || 'dark';
+      var light = theme === 'light' || theme === 'mission' || theme === 'daylight';
+      var menu = button('menu-dropdown');
+      post({{ type: 'scheme', value: light ? 'light' : 'dark' }});
+      post({{
+        type: 'chrome', theme: theme, night: root.getAttribute('data-night') === 'on',
+        lang: root.getAttribute('lang') || '', updated: stamp(),
+        dashboard: !!button('menu-btn'), menu: !!(menu && !menu.hidden),
+        compact: pressed('compact-btn'), tour: pressed('tour-btn'),
+        compactLabel: label('compact-btn'), compactTitle: title('compact-btn'),
+        tourLabel: label('tour-btn'), tourTitle: title('tour-btn')
+      }});
+    }}, 0);
+  }}
+  // The title bar stands in for the page header's buttons (see desktop.css).
+  window.__orbitlyShell = {{
+    click: function (id) {{
+      if ({buttons}.indexOf(id) === -1) return false;
+      var b = button(id);
+      if (!b) return false;
+      b.click();
+      return true;
+    }}
+  }};
   if (window.MutationObserver) {{
-    new MutationObserver(reportScheme).observe(document.documentElement, {{
-      attributes: true, attributeFilter: ['data-theme']
+    new MutationObserver(reportChrome).observe(document.documentElement, {{
+      attributes: true, attributeFilter: ['data-theme', 'data-night', 'lang']
     }});
   }}
-  document.addEventListener('DOMContentLoaded', reportScheme);
-  reportScheme();
+  document.addEventListener('DOMContentLoaded', function () {{
+    if (window.MutationObserver) {{
+      var watch = new MutationObserver(reportChrome);
+      var updated = button('last-updated');
+      if (updated) watch.observe(updated, {{ childList: true, characterData: true, subtree: true }});
+      ['compact-btn', 'tour-btn'].forEach(function (id) {{
+        var b = button(id);
+        if (b) watch.observe(b, {{ attributes: true, attributeFilter: ['aria-pressed', 'title'], childList: true, characterData: true, subtree: true }});
+      }});
+      var menu = button('menu-dropdown');
+      if (menu) watch.observe(menu, {{ attributes: true, attributeFilter: ['hidden'] }});
+    }}
+    reportChrome();
+  }});
+  reportChrome();
   window.addEventListener('error', function (event) {{
     post({{ type: 'console', level: 'error', text: String(event.message || 'error') }});
   }});
