@@ -1,0 +1,284 @@
+/* Guided tour: a dark glass lower-third, and room for it under a maximized card.
+   The caption stays white on every theme so it reads on a wall display. */
+
+.tour-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 2.4rem;
+  max-width: 9rem;
+  padding: 0 0.9rem;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--text-primary);
+  font-family: var(--font-mono);
+  font-size: 0.75rem;
+  letter-spacing: 0.08em;
+  cursor: pointer;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.tour-btn:hover,
+.tour-btn[aria-pressed="true"] {
+  border-color: var(--text-glow);
+  color: var(--text-glow);
+  background: color-mix(in srgb, var(--text-glow) 12%, transparent);
+}
+
+.tour-btn:focus-visible {
+  outline: 2px solid var(--text-glow);
+  outline-offset: 2px;
+}
+
+.tour-hud {
+  position: fixed;
+  z-index: 160;
+  left: 50%;
+  bottom: max(0.75rem, env(safe-area-inset-bottom));
+  transform: translateX(-50%);
+  width: min(42rem, calc(100vw - 1.5rem));
+  padding: 0.7rem 0.85rem 0.65rem;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  border-radius: 18px;
+  background: rgba(8, 12, 20, 0.78);
+  color: #fff;
+  font-family: "Segoe UI", "Helvetica Neue", Arial, sans-serif;
+  box-shadow: 0 18px 50px rgba(0, 0, 0, 0.38);
+  -webkit-backdrop-filter: blur(18px) saturate(1.2);
+  backdrop-filter: blur(18px) saturate(1.2);
+  overflow: hidden;
+}
+
+.tour-hud[hidden] { display: none !important; }
+
+.tour-progress {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 2px;
+  background: rgba(255, 255, 255, 0.16);
+}
+
+.tour-progress-fill {
+  display: block;
+  height: 100%;
+  width: 100%;
+  background: #fff;
+  transform: scaleX(0);
+  transform-origin: left center;
+  transition: transform 0.1s linear;
+}
+
+.tour-hud-top {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 0.75rem 1rem;
+}
+
+.tour-hud-copy {
+  min-width: 0;
+  flex: 1 1 auto;
+}
+
+.tour-hud-title-row {
+  display: flex;
+  align-items: baseline;
+  gap: 0.65rem;
+  min-width: 0;
+}
+
+.tour-hud-title {
+  margin: 0;
+  min-width: 0;
+  overflow: hidden;
+  color: #fff;
+  font-size: 0.98rem;
+  font-weight: 600;
+  letter-spacing: 0.01em;
+  line-height: 1.25;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.tour-hud-count {
+  flex: none;
+  margin: 0;
+  color: rgba(255, 255, 255, 0.55);
+  font-size: 0.72rem;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.06em;
+}
+
+.tour-hud-sub {
+  margin: 0.12rem 0 0;
+  overflow: hidden;
+  color: rgba(255, 255, 255, 0.78);
+  font-size: 0.82rem;
+  font-weight: 400;
+  line-height: 1.35;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.tour-hud-controls {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 0.3rem;
+}
+
+.tour-ctrl {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 2.25rem;
+  height: 2.25rem;
+  padding: 0;
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  border-radius: 999px;
+  background: transparent;
+  color: #fff;
+  font-family: inherit;
+  cursor: pointer;
+}
+
+.tour-ctrl svg {
+  width: 15px;
+  height: 15px;
+  display: block;
+}
+
+.tour-ctrl:hover,
+.tour-ctrl[aria-pressed="true"] {
+  background: rgba(255, 255, 255, 0.12);
+}
+
+.tour-ctrl:focus-visible {
+  outline: 2px solid #fff;
+  outline-offset: 2px;
+}
+
+.tour-dwell,
+.tour-exit {
+  width: auto;
+  padding: 0 0.7rem;
+  font-size: 0.72rem;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.tour-exit { font-weight: 600; }
+
+html.tour-active .card-backdrop {
+  background: rgba(0, 0, 0, 0.82);
+}
+
+html.tour-active .card.is-maximized {
+  bottom: calc(5.85rem + env(safe-area-inset-bottom, 0px));
+  transition: opacity 0.48s ease, transform 0.48s ease;
+}
+
+html.tour-active .card.is-maximized.tour-out {
+  opacity: 0;
+  transform: scale(0.985);
+  pointer-events: none;
+}
+
+html.tour-active .card.is-maximized.tour-in {
+  animation: tour-enter 0.52s ease;
+}
+
+@keyframes tour-enter {
+  from { opacity: 0; transform: scale(1.018); }
+  to { opacity: 1; transform: scale(1); }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  html.tour-active #card-moon.is-tour-motion .moon-stage {
+    animation: tour-moon-drift 16s ease-in-out infinite;
+  }
+
+  html.tour-active .is-tour-motion [data-orrery] {
+    animation: tour-spin 48s linear infinite;
+    transform-origin: center;
+  }
+}
+
+@keyframes tour-moon-drift {
+  0%, 100% { transform: translate3d(0, 0, 0); }
+  50% { transform: translate3d(0, -8px, 0); }
+}
+
+@keyframes tour-spin {
+  to { transform: rotate(360deg); }
+}
+
+@media (max-width: 720px), (max-aspect-ratio: 3/4) {
+  .tour-hud {
+    width: min(36rem, calc(100vw - 1rem));
+    border-radius: 16px;
+  }
+
+  .tour-hud-top { flex-wrap: wrap; }
+
+  .tour-hud-controls {
+    width: 100%;
+    justify-content: space-between;
+  }
+
+  html.tour-active .card.is-maximized {
+    top: 0;
+    left: 0;
+    right: 0;
+    bottom: calc(8.85rem + env(safe-area-inset-bottom, 0px));
+    border-radius: 0;
+  }
+}
+
+@media (pointer: coarse) {
+  .tour-ctrl {
+    min-width: 2.75rem;
+    min-height: 2.75rem;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tour-progress-fill,
+  html.tour-active .card.is-maximized,
+  html.tour-active #card-moon.is-tour-motion .moon-stage,
+  html.tour-active .is-tour-motion [data-orrery] {
+    transition: none;
+    animation: none;
+  }
+}
+
+/* Night mode: the lower-third stays readable, without a white bar or white buttons. */
+html[data-night="on"] .tour-hud {
+  border-color: #3c3c3c;
+  background: rgba(0, 0, 0, 0.88);
+  color: #d8d8d8;
+  box-shadow: none;
+}
+
+html[data-night="on"] .tour-progress { background: rgba(255, 255, 255, 0.12); }
+html[data-night="on"] .tour-progress-fill { background: #d8d8d8; }
+html[data-night="on"] .tour-hud-title { color: #e4e4e4; }
+html[data-night="on"] .tour-hud-count { color: #9a9a9a; }
+html[data-night="on"] .tour-hud-sub { color: #bdbdbd; }
+
+html[data-night="on"] .tour-ctrl {
+  border-color: #3c3c3c;
+  color: #d8d8d8;
+}
+
+html[data-night="on"] .tour-ctrl:hover,
+html[data-night="on"] .tour-ctrl[aria-pressed="true"] {
+  background: rgba(255, 255, 255, 0.08);
+}
+
+html[data-night="on"] .tour-ctrl:focus-visible { outline-color: #d8d8d8; }

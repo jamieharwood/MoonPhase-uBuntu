@@ -1,0 +1,244 @@
+/* Tonight timeline and overhead compass. Heights stay fixed so the cards
+   do not jump when samples, passes or a selection arrive. The compass bezel
+   is drawn on the canvas; this file only frames it. */
+
+.tonight-sky { min-width: 0; margin: 0 0 0.75rem; }
+
+.tonight-canvas {
+  width: 100%;
+  height: 168px;
+  display: block;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: #07111f;
+  touch-action: pan-y;
+  cursor: ew-resize;
+}
+
+.tonight-canvas:focus-visible {
+  outline: 2px solid var(--text-glow);
+  outline-offset: 2px;
+}
+
+.tonight-readout { min-height: 4.6rem; margin-top: 0.45rem; }
+
+.tonight-readout-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.35rem 0.5rem;
+  min-height: 1.6rem;
+}
+
+.tonight-clock,
+.tonight-count,
+.tonight-kp,
+.dome-readout-count {
+  font-variant-numeric: tabular-nums;
+  font-size: 0.78rem;
+}
+
+.tonight-clock { color: var(--text-primary); }
+
+.tonight-phase-chip,
+.tonight-count,
+.tonight-kp {
+  color: var(--text-secondary);
+  font-size: 0.72rem;
+}
+
+.tonight-now,
+.tonight-chip,
+button.passes-row {
+  font: inherit;
+  color: inherit;
+}
+
+.tonight-now,
+.tonight-chip {
+  background: transparent;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  color: var(--text-secondary);
+  cursor: pointer;
+  padding: 0.08rem 0.42rem;
+  font-size: 0.72rem;
+  line-height: 1.35;
+}
+
+.tonight-now[aria-pressed="true"],
+.tonight-chip.is-on {
+  color: var(--text-primary);
+  border-color: var(--text-glow);
+}
+
+.tonight-now:focus-visible,
+.tonight-chip:focus-visible,
+button.passes-row:focus-visible {
+  outline: 2px solid var(--text-glow);
+  outline-offset: 2px;
+}
+
+.tonight-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.3rem;
+  min-height: 1.7rem;
+  margin-top: 0.4rem;
+}
+
+.tonight-row[role="button"] { cursor: pointer; }
+
+.tonight-row.is-selected,
+button.passes-row.is-selected {
+  background: rgba(200, 216, 230, 0.06);
+  box-shadow: inset 2px 0 0 var(--text-glow);
+}
+
+#card-tonight.is-maximized .tonight-canvas { height: min(46vh, 420px); }
+
+#card-tonight.is-maximized .tonight-readout { min-height: 5rem; }
+
+.dome { min-width: 0; margin: 0 0 0.75rem; }
+
+.dome-frame {
+  width: min(100%, 240px);
+  margin: 0 auto;
+  aspect-ratio: 1;
+  min-height: 180px;
+}
+
+.dome-canvas {
+  width: 100%;
+  height: 100%;
+  display: block;
+  border: 1px solid var(--border);
+  border-radius: 50%;
+  background: #071018;
+  touch-action: manipulation;
+}
+
+.dome-canvas:focus-visible {
+  outline: 2px solid var(--text-glow);
+  outline-offset: 2px;
+}
+
+.dome-readout { min-height: 4.4rem; margin-top: 0.5rem; }
+
+.dome-readout-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.25rem 0.6rem;
+  min-height: 1.3rem;
+}
+
+.dome-readout-name {
+  color: var(--text-primary);
+  font-size: 0.92rem;
+  min-height: 1.2em;
+}
+
+.dome-readout-meta {
+  margin: 0.15rem 0 0.35rem;
+  min-height: 1.15em;
+  color: var(--text-secondary);
+  font-size: 0.75rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.dome-readout-count { color: var(--text-glow); }
+
+.dome-progress {
+  height: 3px;
+  background: var(--border);
+  border-radius: 99px;
+  overflow: hidden;
+}
+
+.dome-progress-fill {
+  display: block;
+  height: 100%;
+  width: 0%;
+  background: var(--text-glow);
+}
+
+.passes-list > li { margin: 0; padding: 0; list-style: none; }
+
+button.passes-row {
+  width: 100%;
+  background: none;
+  border-left: 0;
+  border-right: 0;
+  border-bottom: 0;
+  cursor: pointer;
+  text-align: left;
+}
+
+#card-passes.is-maximized .dome {
+  flex: 0 0 auto;
+}
+
+#card-passes.is-maximized .dome-frame {
+  width: min(100%, 460px);
+  min-height: 220px;
+}
+
+@media (max-width: 480px) {
+  .tonight-canvas { height: 148px; }
+  .dome-frame { width: min(100%, 220px); min-height: 168px; }
+  #card-tonight.is-maximized .tonight-canvas { height: min(38vh, 280px); }
+  #card-passes.is-maximized .dome-frame { width: min(100%, 280px); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tonight-canvas,
+  .dome-canvas,
+  .tonight-chip,
+  .tonight-now,
+  .dome-progress-fill,
+  button.passes-row {
+    transition: none;
+    animation: none;
+  }
+}
+
+html[data-night="on"] .tonight-canvas,
+html[data-night="on"] .dome-canvas { background: #000; }
+
+html[data-night="on"] .tonight-now,
+html[data-night="on"] .tonight-chip,
+html[data-night="on"] .tonight-phase-chip,
+html[data-night="on"] .tonight-count,
+html[data-night="on"] .tonight-kp,
+html[data-night="on"] .dome-readout-meta,
+html[data-night="on"] .dome-readout-count {
+  color: #bdbdbd;
+  border-color: #3c3c3c;
+}
+
+html[data-night="on"] .tonight-now[aria-pressed="true"],
+html[data-night="on"] .tonight-chip.is-on,
+html[data-night="on"] .dome-readout-name,
+html[data-night="on"] .tonight-clock {
+  color: #e0e0e0;
+  border-color: #8a8a8a;
+}
+
+html[data-night="on"] .tonight-row.is-selected,
+html[data-night="on"] button.passes-row.is-selected {
+  background: rgba(255, 255, 255, 0.04);
+  box-shadow: inset 2px 0 0 #d8d8d8;
+}
+
+html[data-night="on"] .dome-progress { background: #2a2a2a; }
+html[data-night="on"] .dome-progress-fill { background: #d8d8d8; }
+
+html[data-night="on"] .tonight-canvas:focus-visible,
+html[data-night="on"] .dome-canvas:focus-visible,
+html[data-night="on"] .tonight-chip:focus-visible,
+html[data-night="on"] .tonight-now:focus-visible,
+html[data-night="on"] button.passes-row:focus-visible {
+  outline-color: #d8d8d8;
+}

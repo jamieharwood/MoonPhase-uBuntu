@@ -1,0 +1,215 @@
+/* Earth and near-Earth orbits inside the Near Earth card. The stage stays black, like the orrery. */
+
+.neo {
+  margin: 0 0 1rem;
+}
+
+.neo-stage {
+  position: relative;
+  height: 248px;
+  background: #000;
+  border-radius: 4px;
+  overflow: hidden;
+  user-select: none;
+  touch-action: none;
+}
+
+.neo-canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  background: #000;
+  cursor: grab;
+  touch-action: none;
+}
+
+.neo-canvas:active { cursor: grabbing; }
+
+.neo-hint {
+  position: absolute;
+  left: 0.6rem;
+  bottom: 0.4rem;
+  margin: 0;
+  max-width: calc(100% - 1.2rem);
+  font-family: "Helvetica Neue", Helvetica, Arial, sans-serif;
+  font-size: 0.62rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: rgba(255, 255, 255, 0.45);
+  pointer-events: none;
+}
+
+.neo-readout { margin-top: 0.55rem; }
+
+.neo-name {
+  margin: 0;
+  color: var(--text-primary);
+  font-size: 0.95rem;
+  line-height: 1.3;
+}
+
+.neo-name[hidden] { display: none; }
+
+.neo-note {
+  margin: 0.16rem 0 0;
+  color: var(--text-secondary);
+  font-size: 0.72rem;
+  line-height: 1.4;
+}
+
+.neo-facts {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.35rem 0.75rem;
+  margin: 0.45rem 0 0;
+}
+
+.neo-facts[hidden] { display: none; }
+
+.neo-facts div { min-width: 0; }
+
+.neo-facts dt {
+  margin: 0;
+  font-family: "Helvetica Neue", Helvetica, Arial, sans-serif;
+  font-size: 0.62rem;
+  font-weight: 500;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--text-secondary);
+}
+
+.neo-facts dd {
+  margin: 0.12rem 0 0;
+  color: var(--text-primary);
+  font-family: var(--font-mono);
+  font-size: 0.78rem;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.3;
+}
+
+.neo-controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  margin-top: 0.55rem;
+}
+
+.neo-btn {
+  appearance: none;
+  background: transparent;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  color: var(--text-secondary);
+  font-family: var(--font-mono);
+  font-size: 0.62rem;
+  letter-spacing: 0.03em;
+  padding: 0.34rem 0.5rem;
+  cursor: pointer;
+  line-height: 1.15;
+}
+
+.neo-btn:hover { color: var(--text-primary); background: rgba(122, 168, 204, 0.12); }
+
+.neo-btn.is-on {
+  color: var(--text-primary);
+  border-color: var(--text-secondary);
+}
+
+.neo-btn:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+.neo-name-btn {
+  appearance: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  width: 100%;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.neo-swatch {
+  width: 0.45rem;
+  height: 0.45rem;
+  border-radius: 50%;
+  flex: 0 0 auto;
+  background: #9aa;
+}
+
+.neo-swatch[data-neo-swatch="iss"] { background: #7fd0ff; }
+.neo-swatch[data-neo-swatch="tiangong"] { background: #ffc14d; }
+.neo-swatch[data-neo-swatch="hubble"] { background: #e7eef8; }
+.neo-swatch[data-neo-swatch="starlink"] { background: #b7c6d6; }
+.neo-swatch[data-neo-swatch="kuiper"] { background: #d4ba8c; }
+
+#card-near tr[data-neo] { cursor: pointer; }
+
+#card-near tr[data-neo].is-selected td {
+  background: color-mix(in srgb, var(--text-secondary) 14%, transparent);
+}
+
+#card-near tr[data-neo].is-selected .neo-name-btn { color: var(--text-glow); }
+
+.neo-btn:focus-visible,
+.neo-canvas:focus-visible,
+.neo-name-btn:focus-visible {
+  outline: 2px solid var(--text-glow);
+  outline-offset: 2px;
+}
+
+#card-near.is-maximized > .neo { grid-column: 1 / -1; }
+
+#card-near.is-maximized .neo-stage {
+  height: min(52vh, 560px);
+  min-height: 280px;
+}
+
+#card-near.is-maximized .neo-facts {
+  grid-template-columns: repeat(auto-fit, minmax(8rem, 1fr));
+  max-width: 40rem;
+}
+
+@media (max-width: 720px) {
+  .neo-stage { height: 210px; }
+  .neo-facts { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  #card-near.is-maximized .neo-stage {
+    height: 46vh;
+    min-height: 210px;
+  }
+}
+
+@media (max-width: 420px) {
+  .neo-hint { letter-spacing: 0.04em; }
+  .neo-btn { padding: 0.34rem 0.4rem; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .neo-btn,
+  #card-near tr[data-neo] td {
+    transition: none;
+  }
+}
+
+html[data-night="on"] .neo-hint { color: rgba(184, 184, 184, 0.7); }
+
+html[data-night="on"] .neo-btn:hover { background: rgba(255, 255, 255, 0.06); }
+
+html[data-night="on"] .neo-btn.is-on { border-color: #8a8a8a; }
+
+html[data-night="on"] #card-near tr[data-neo].is-selected td {
+  background: rgba(255, 255, 255, 0.06);
+}
+
+html[data-night="on"] .neo-swatch[data-neo-swatch="iss"] { background: #c8c8c8; }
+html[data-night="on"] .neo-swatch[data-neo-swatch="tiangong"] { background: #a6a6a6; }
+html[data-night="on"] .neo-swatch[data-neo-swatch="hubble"] { background: #dedede; }
+html[data-night="on"] .neo-swatch[data-neo-swatch="starlink"] { background: #8e8e8e; }
+html[data-night="on"] .neo-swatch[data-neo-swatch="kuiper"] { background: #787878; }

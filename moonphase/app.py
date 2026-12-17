@@ -48,15 +48,17 @@ class MoonPhaseApp(Adw.Application):
         quit_.connect("activate", lambda *_: self.quit())
         self.add_action(quit_)
         self.set_accels_for_action("app.quit", ["<Ctrl>q"])
-        self.set_accels_for_action("win.refresh", ["F5", "<Ctrl>r"])
-        self.set_accels_for_action("win.preferences", ["<Ctrl>comma"])
-        self.set_accels_for_action("win.night", ["<Ctrl><Shift>n"])
+        self.server = None
 
     def do_activate(self):
         if not self.window:
-            from .window import MainWindow
+            from .webserver import OrbitlyServer
+            from .webshell import OrbitlyWindow
 
-            self.window = MainWindow(self)
+            self.server = OrbitlyServer()
+            self.server.start()
+            self.window = OrbitlyWindow(self, self.server)
+            self.connect("shutdown", lambda *_: self.server and self.server.stop())
         self.window.present()
 
     def _about(self, *_):
@@ -67,7 +69,7 @@ class MoonPhaseApp(Adw.Application):
             application_icon=APP_ID,
             developer_name="Jamie Harwood",
             version=__version__,
-            website="https://github.com/jamieharwood/MoonPhase-uBuntu",
+            website="https://getorbitly.app",
             issue_url="https://github.com/jamieharwood/MoonPhase-uBuntu/issues",
             license_type=Gtk.License.MIT_X11,
             comments=i18n.t("u_about_comments"),
