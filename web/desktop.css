@@ -128,3 +128,36 @@ html[data-night="on"] .night-filter-grey {
 html[data-night="on"] .night-filter-red {
   display: none;
 }
+
+/* The page header. The window's title bar has refresh, Compact, Tour, the
+   update time and the menu, as the 1.10 window did, so the page's own header
+   is folded away. Its buttons stay in the page for the title bar to press;
+   the menu still opens from it, under the title bar's menu button. */
+header {
+  position: fixed;
+  top: 0;
+  right: 0;
+  width: 0;
+  height: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+  overflow: visible;
+  z-index: 1000;
+}
+
+header .header-left,
+header #compact-btn,
+header #tour-btn,
+header #menu-btn {
+  display: none;
+}
+
+header .menu-dropdown {
+  position: fixed;
+  top: 8px;
+  right: 12px;
+  max-height: calc(100vh - 16px);
+}

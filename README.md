@@ -11,6 +11,11 @@ web repository, or `ORBITLY_WEB_REPO` at its git URL.
 
 ## Desktop
 
+The title bar works like the 1.10 window's header: refresh (F5 or Ctrl+R reloads the page) on the
+left, then Compact, Tour, the time of the latest snapshot and the main menu (F10) on the right, in
+the chosen theme's header colours, or red in night mode. `web/desktop.css` folds the page's own
+header away; its buttons stay in the page for the title bar to press.
+
 F11 opens the television page full screen, and F11 again returns to the dashboard.
 Confirming **Exit** on "Exit Orbitly?" closes Orbitly. Ko-fi, GitHub Sponsors, feedback and
 other outside links open in the desktop browser.

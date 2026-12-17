@@ -14,11 +14,14 @@ gi.require_version("Adw", "1")
 gi.require_version("WebKit", "6.0")
 from gi.repository import Adw, Gdk, Gio, GLib, Gtk, WebKit  # noqa: E402
 
+from . import i18n
 from .shellbridge import (
+    chrome_css,
     color_scheme_for,
     decoration_layout,
     external_url,
     parse_bridge_message,
+    parse_chrome,
     request_blocked,
     user_script,
 )
@@ -29,24 +32,19 @@ log = logging.getLogger(__name__)
 CHROME = "#030a1a"
 DEFAULT_WIDTH = 1280
 DEFAULT_HEIGHT = 860
+# The window behind the page. The title bar's colours follow the page's theme
+# (shellbridge.chrome_css), as the 1.10 window's header did.
 CSS = b"""
-window, headerbar, .top-bar {
+window {
   background: #030a1a;
   color: #c8dff0;
 }
-headerbar {
-  border-bottom: 1px solid #0d2a4a;
-  min-height: 46px;
-}
-headerbar windowcontrols button,
 headerbar button {
-  color: #c8dff0;
   min-width: 36px;
   min-height: 36px;
 }
-headerbar windowcontrols button:hover,
-headerbar button:hover {
-  background: #0a1e36;
+headerbar .mp-text-button {
+  padding: 0 12px;
 }
 """
 
@@ -99,6 +97,12 @@ class OrbitlyWindow(Adw.ApplicationWindow):
         provider.load_from_data(CSS)
         Gtk.StyleContext.add_provider_for_display(
             self.get_display(), provider, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION)
+        self._chrome_provider = Gtk.CssProvider()
+        self._chrome_provider.load_from_data(chrome_css("classic").encode())
+        Gtk.StyleContext.add_provider_for_display(
+            self.get_display(), self._chrome_provider, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION + 1)
+        self._chrome_key = ("classic", False)
+        self._syncing = False
         colour = Gdk.RGBA()
         colour.parse(CHROME)
         Adw.StyleManager.get_default().set_color_scheme(Adw.ColorScheme.FORCE_DARK)
@@ -140,6 +144,7 @@ class OrbitlyWindow(Adw.ApplicationWindow):
         self.webview = WebKit.WebView(user_content_manager=manager, network_session=session, settings=settings)
         self.webview.set_background_color(colour)
         self.webview.connect("decide-policy", self._on_policy)
+        self.webview.connect("load-changed", self._on_load_changed)
         self._header = Adw.HeaderBar()
         self._header.set_show_back_button(False)
         self._header.set_show_start_title_buttons(True)
@@ -148,6 +153,7 @@ class OrbitlyWindow(Adw.ApplicationWindow):
         layout = settings_gtk.get_property("gtk-decoration-layout") if settings_gtk is not None else None
         self._header.set_decoration_layout(decoration_layout(layout))
         self._header.set_title_widget(Gtk.Label(label="Orbitly", css_classes=["title"]))
+        self._build_header_buttons()
         toolbar = Adw.ToolbarView()
         toolbar.add_top_bar(self._header)
         toolbar.set_content(_Page(self.webview))
@@ -161,6 +167,71 @@ class OrbitlyWindow(Adw.ApplicationWindow):
         self.add_controller(keys)
         self.webview.load_uri(self._home)
 
+    def _build_header_buttons(self) -> None:
+        """The 1.10 title bar: refresh and a spinner on the left; Compact, Tour,
+        the update time and the main menu on the right. The page header that
+        held Compact, Tour and the menu is hidden by desktop.css."""
+        self.refresh_btn = Gtk.Button(icon_name="view-refresh-symbolic", tooltip_text=i18n.t("u_refresh_tip"))
+        self.refresh_btn.connect("clicked", lambda *_: self.refresh())
+        self._header.pack_start(self.refresh_btn)
+        self.spinner = Gtk.Spinner()
+        self._header.pack_start(self.spinner)
+
+        self.menu_btn = Gtk.ToggleButton(icon_name="open-menu-symbolic", tooltip_text=i18n.t("u_main_menu"))
+        self.menu_btn.connect("toggled", self._on_shell_toggle, "menu-btn")
+        self._header.pack_end(self.menu_btn)
+        self.status_lbl = Gtk.Label(css_classes=["dim-label", "caption"])
+        self._header.pack_end(self.status_lbl)
+        self.tour_btn = Gtk.ToggleButton(label="Tour", css_classes=["flat", "mp-text-button"])
+        self.tour_btn.connect("toggled", self._on_shell_toggle, "tour-btn")
+        self.compact_btn = Gtk.ToggleButton(label="Compact", css_classes=["flat", "mp-text-button"])
+        self.compact_btn.connect("toggled", self._on_shell_toggle, "compact-btn")
+        self._header.pack_end(self.tour_btn)
+        self._header.pack_end(self.compact_btn)
+        self._page_buttons = (self.menu_btn, self.tour_btn, self.compact_btn)
+
+    def refresh(self) -> None:
+        """Reload the page: it fetches the latest snapshot and feeds again."""
+        self.webview.reload()
+
+    def _on_load_changed(self, _webview, event) -> None:
+        busy = event != WebKit.LoadEvent.FINISHED
+        self.spinner.set_spinning(busy)
+        self.refresh_btn.set_sensitive(not busy)
+
+    def _on_shell_toggle(self, button: Gtk.ToggleButton, element_id: str) -> None:
+        if self._syncing:
+            return
+        script = f"window.__orbitlyShell && window.__orbitlyShell.click({json.dumps(element_id)})"
+        self.webview.evaluate_javascript(script, -1, None, None, None, None, None)
+
+    def _apply_chrome(self, state: dict) -> bool:
+        key = (state["theme"], state["night"])
+        if key != self._chrome_key:
+            self._chrome_key = key
+            self._chrome_provider.load_from_data(chrome_css(*key).encode())
+        if i18n.language() != state["lang"]:
+            i18n.set_language(state["lang"])
+            self.refresh_btn.set_tooltip_text(i18n.t("u_refresh_tip"))
+            self.menu_btn.set_tooltip_text(i18n.t("u_main_menu"))
+        updated = state["updated"]
+        self.status_lbl.set_label(i18n.t("u_updated", updated.astimezone().strftime("%H:%M")) if updated else "")
+        self.compact_btn.set_label(state["compact_label"])
+        self.compact_btn.set_tooltip_text(state["compact_title"] or None)
+        self.tour_btn.set_label(state["tour_label"])
+        self.tour_btn.set_tooltip_text(state["tour_title"] or None)
+        for button in self._page_buttons:
+            button.set_visible(state["dashboard"])
+        self.status_lbl.set_visible(state["dashboard"])
+        self._syncing = True
+        try:
+            self.menu_btn.set_active(state["menu"])
+            self.compact_btn.set_active(state["compact"])
+            self.tour_btn.set_active(state["tour"])
+        finally:
+            self._syncing = False
+        return False
+
     def _fit_to_monitor(self) -> None:
         width, height = DEFAULT_WIDTH, DEFAULT_HEIGHT
         display = self.get_display()
@@ -171,8 +242,16 @@ class OrbitlyWindow(Adw.ApplicationWindow):
                 width, height = fit_size(geo.width, geo.height)
         self.set_default_size(width, height)
 
-    def _on_key(self, _controller, keyval, _keycode, _state) -> bool:
-        if Gdk.keyval_name(keyval) != "F11":
+    def _on_key(self, _controller, keyval, _keycode, state) -> bool:
+        name = Gdk.keyval_name(keyval)
+        ctrl = bool(state & Gdk.ModifierType.CONTROL_MASK)
+        if name == "F5" or (ctrl and name in ("r", "R")):
+            self.refresh()
+            return True
+        if name == "F10" and self.menu_btn.get_visible():
+            self.menu_btn.set_active(not self.menu_btn.get_active())
+            return True
+        if name != "F11":
             return False
         uri = self.webview.get_uri() or ""
         if "/tv.html" in uri:
@@ -222,6 +301,9 @@ class OrbitlyWindow(Adw.ApplicationWindow):
         if _log_page_message(raw):
             return
         payload = _page_payload(raw)
+        if payload and payload.get("type") == "chrome":
+            GLib.idle_add(self._apply_chrome, parse_chrome(payload))
+            return
         if payload and payload.get("type") == "scheme":
             GLib.idle_add(self._apply_scheme, color_scheme_for(str(payload.get("value") or "")))
             return

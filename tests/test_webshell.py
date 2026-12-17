@@ -357,5 +357,61 @@ class DesktopNightModeTest(unittest.TestCase):
             self.assertLessEqual(abs(r - 0.85 * level), 12, level)
 
 
+class TitleBarLike110Test(unittest.TestCase):
+    """The title bar does the page header's job, as the 1.10 window's header did."""
+
+    def test_page_state_is_parsed_and_cleaned(self):
+        state = shellbridge.parse_chrome({
+            "theme": "dark", "night": True, "lang": "de-DE", "updated": "2026-12-17T05:58:32",
+            "dashboard": True, "menu": "yes", "compact": True, "tour": False,
+            "compactLabel": "  Full\ncards ", "tourLabel": "",
+        })
+        self.assertEqual(state["theme"], "classic")
+        self.assertTrue(state["night"])
+        self.assertEqual(state["lang"], "de")
+        self.assertEqual(state["updated"].isoformat(), "2026-12-17T05:58:32+00:00")
+        self.assertFalse(state["menu"])            # only a real true counts
+        self.assertTrue(state["compact"])
+        self.assertEqual(state["compact_label"], "Full cards")
+        self.assertEqual(state["tour_label"], "Tour")
+        odd = shellbridge.parse_chrome({"theme": "nasa", "lang": "xx", "updated": "soon"})
+        self.assertEqual((odd["theme"], odd["lang"], odd["updated"]), ("classic", "en", None))
+        self.assertEqual(shellbridge.parse_chrome({"updated": "2026-12-17T05:58"})["updated"].minute, 58)
+
+    def test_bar_takes_each_themes_header_colours_and_rule(self):
+        from moonphase import themes
+        for theme in themes.THEMES:
+            css = shellbridge.chrome_css(theme.key)
+            self.assertIn(f"background-color: {theme.header_bg}", css)
+            self.assertIn(f"border-bottom: {theme.rule}", css)
+            self.assertIn(f"color: {theme.header_fg}", css)
+        night = shellbridge.chrome_css("neon", night=True)
+        self.assertIn(themes.NIGHT.header_fg, night)
+        self.assertNotIn("#ff2e97", night)
+
+    def test_page_reports_state_and_only_the_header_buttons_can_be_pressed(self):
+        script = shellbridge.user_script()
+        self.assertIn("type: 'chrome'", script)
+        self.assertIn("window.__orbitlyShell", script)
+        self.assertIn(json.dumps(list(shellbridge.SHELL_BUTTONS)), script)
+        for attribute in ("data-theme", "data-night", "lang", "aria-pressed"):
+            self.assertIn(attribute, script)
+
+    def test_page_header_is_folded_but_its_menu_still_opens(self):
+        root = Path(__file__).resolve().parents[1]
+        css = (root / "web" / "desktop.css").read_text(encoding="utf-8")
+        hidden = re.search(r"header \.header-left,(.*?)\{\s*display: none;", css, re.S)
+        self.assertIsNotNone(hidden)
+        for element in ("#compact-btn", "#tour-btn", "#menu-btn"):
+            self.assertIn(element, hidden.group(1))
+        self.assertRegex(css, r"header \.menu-dropdown \{[^}]*position: fixed")
+        html = (root / "web" / "static" / "index.html").read_text(encoding="utf-8")
+        for element in SHELL_IDS:
+            self.assertIn(f'id="{element}"', html)
+
+
+SHELL_IDS = ("menu-btn", "compact-btn", "tour-btn", "menu-dropdown", "last-updated")
+
+
 if __name__ == "__main__":
     unittest.main()
