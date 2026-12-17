@@ -115,6 +115,25 @@ def meteor_showers(from_date: date) -> list[SkyEvent]:
     return out
 
 
+_CLOCK_NAMES = {
+    "delta_aquariids": "Delta Aquariids",
+    "s_taurids": "S Taurids",
+    "n_taurids": "N Taurids",
+}
+
+
+def meteor_clock(today: date) -> str | None:
+    """Awtrix text for the soonest shower peak: ``Geminids peak`` or ``Geminids 3d``."""
+    showers = meteor_showers(today)
+    if not showers:
+        return None
+    showers.sort(key=lambda event: (event.days_from(today), -event.zhr))
+    event = showers[0]
+    name = _CLOCK_NAMES.get(event.key, event.name)
+    days = event.days_from(today)
+    return f"{name} peak" if days == 0 else f"{name} {days}d"
+
+
 def upcoming(from_date: date, count: int = 8) -> list[SkyEvent]:
     """The next ``count`` events (showers and eclipses) from ``from_date``, soonest first."""
     events = meteor_showers(from_date) + [e for e in ECLIPSES if e.date >= from_date]

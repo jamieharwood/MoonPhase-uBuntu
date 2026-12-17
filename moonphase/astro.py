@@ -773,6 +773,7 @@ class Snapshot:
     issCrew: int = -1
     totalPeopleInSpace: int = -1
     craftOccupancy: dict[str, int] = field(default_factory=dict)
+    tidalIndex: float = 0.0
 
 
 def validate_lat(lat: float) -> float:
@@ -844,6 +845,8 @@ def compute(now: datetime | None = None, latitude: float = DEFAULT_LATITUDE,
     s.daysUntilWinterSolstice = days_until(today, *EVENTS["Winter Solstice"])
     s.daysUntilPerihelion = days_until(today, *EVENTS["Perihelion"])
     s.daysUntilAphelion = days_until(today, *EVENTS["Aphelion"])
+    from . import tides as tide_model
+    s.tidalIndex = tide_model.index_at(now)
     return s
 
 

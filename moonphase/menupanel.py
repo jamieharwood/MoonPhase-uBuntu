@@ -151,6 +151,7 @@ class MenuPanel(Gtk.Popover):
 
         self.notify_sw = self._switch_row(body, t("menu_notifications"), t("u_notifications_sub"),
                                           self._on_notifications, spaced=True)
+        self.compact_sw = self._switch_row(body, t("dev_compact"), t("dev_compact_title"), self._on_compact)
 
         outer.append(Gtk.Separator())
 
@@ -158,6 +159,9 @@ class MenuPanel(Gtk.Popover):
         items = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=2, css_classes=["mp-menu-items"])
         outer.append(items)
         # Text glyphs (U+FE0E asks for the plain form) so night mode stays free of colour emoji.
+        items.append(self._item("▶︎", t("tour_button"), "win.tour"))
+        items.append(self._item("▣︎", t("u_television"), "win.tv"))
+        items.append(self._item("↕︎", t("layout_title"), "win.layout"))
         items.append(self._item("☕︎", t("w_support_kofi"), "win.kofi"))
         items.append(self._item("♥︎", t("w_sponsor_github"), "win.sponsor"))
         items.append(self._item("✉︎", t("menu_feedback"), "win.feedback"))
@@ -293,8 +297,12 @@ class MenuPanel(Gtk.Popover):
                 sw.set_active(getattr(s, "flyby_" + key))
                 sw.row.set_sensitive(s.rocket_tours)            # they only matter with animations on
             self.notify_sw.set_active(s.notifications)
+            self.compact_sw.set_active(bool(s.compact))
         finally:
             self._syncing = False
+
+    def _on_compact(self, on: bool):
+        self.win.set_compact(on)
 
     def _on_night(self, on: bool):
         self.win.night_act.change_state(GLib.Variant.new_boolean(on))

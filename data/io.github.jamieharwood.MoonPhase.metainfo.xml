@@ -2,20 +2,32 @@
 <component type="desktop-application">
   <id>io.github.jamieharwood.MoonPhase</id>
   <name>Orbitly</name>
-  <summary>Moon phase and solar system dashboard</summary>
+  <summary>Almost live night-sky dashboard</summary>
   <metadata_license>CC0-1.0</metadata_license>
   <project_license>MIT</project_license>
   <developer id="io.github.jamieharwood"><name>Jamie Harwood</name></developer>
   <description>
-    <p>Orbitly is a native GTK4 / libadwaita astronomy dashboard: current moon phase,
-    planetary and deep-space probe distances, light travel times, Earth data,
-    aurora Kp index, ISS / LEO data, people in space and a history chart.
-    Positions are checked against NASA JPL Horizons.</p>
+    <p>Orbitly is an almost live night-sky dashboard for the Linux desktop: the Moon,
+    equilibrium tides, sky events, aurora, people in space and a history chart.
+    Positions are calculated on your computer and checked against NASA JPL Horizons.
+    No account, no adverts, no tracking.</p>
   </description>
   <launchable type="desktop-id">io.github.jamieharwood.MoonPhase.desktop</launchable>
-  <url type="homepage">https://github.com/jamieharwood/MoonPhase-uBuntu</url>
+  <url type="homepage">https://getorbitly.app</url>
   <content_rating type="oars-1.1"/>
   <releases>
+    <release version="1.11.0" date="2026-12-17">
+      <description>
+        <p>Catches up with the Orbitly web dashboard.</p>
+        <ul>
+          <li>Earth–Moon tides, tonight's planet altitudes, a solar-system orrery and a radiant sky</li>
+          <li>Aurora and solar-activity detail, launches, close approaches and bright comets from getorbitly.app</li>
+          <li>Compact cards and a television page</li>
+          <li>Show, hide and reorder cards, and a guided tour</li>
+          <li>Tidal index in the history chart, and tides plus the next meteor peak on an Awtrix clock</li>
+        </ul>
+      </description>
+    </release>
     <release version="1.10.0" date="2026-12-10">
       <description>
         <p>From the web dashboard:</p>
@@ -112,7 +124,7 @@
       <description>
         <p>The animated Moon from the web dashboard.</p>
         <ul>
-          <li>A slowly turning Moon with the live phase, a glowing halo and drifting stars</li>
+          <li>A slowly turning Moon with the current phase, a glowing halo and drifting stars</li>
           <li>A rocket that lands at a moon base and takes off again</li>
           <li>The halo follows the colour theme, and the Moon stays still when desktop animations are off</li>
         </ul>
@@ -128,7 +140,7 @@
         <p>More accurate positions and a clearer dashboard.</p>
         <ul>
           <li>Planet, Moon and probe positions are now checked against NASA JPL Horizons</li>
-          <li>The James Webb Space Telescope's distance is fetched live from JPL</li>
+          <li>The James Webb Space Telescope's distance is fetched from JPL</li>
           <li>Exact dates for the next new and full moon</li>
           <li>Sunrise and sunset times within a couple of minutes of almanac values</li>
           <li>Redesigned Moon card, plus new Near Earth and Deep Space cards</li>

@@ -30,6 +30,7 @@ METRICS: list[tuple[str, str, str]] = [
     ("moonIlluminationPercent", "Illumination (%)", "Moon"),
     ("moonAgeDays", "Moon Age (days)", "Moon"),
     ("moonDistanceKm", "Moon Distance (km)", "Moon"),
+    ("tidalIndex", "Tidal Index", "Moon"),
     ("daysUntilFullMoon", "Days Until Full Moon", "Moon"),
     ("daylightHours", "Daylight Hours", "Moon"),
     ("sunDistanceAu", "Sun → Earth (AU)", "Solar System"),
@@ -97,6 +98,10 @@ class SqliteHistory:
         self._db = sqlite3.connect(path, check_same_thread=False)
         cols = ", ".join(f'"{k}" REAL' for k in METRIC_KEYS)
         self._db.execute(f"CREATE TABLE IF NOT EXISTS snapshots (timestamp TEXT PRIMARY KEY, {cols})")
+        have = {row[1] for row in self._db.execute("PRAGMA table_info(snapshots)")}
+        for key in METRIC_KEYS:
+            if key not in have:
+                self._db.execute(f'ALTER TABLE snapshots ADD COLUMN "{key}" REAL')
         self._db.commit()
 
     @staticmethod
@@ -133,8 +138,15 @@ class SqliteHistory:
         args += (MAX_POINTS,)
         with self._lock:
             rows = self._db.execute(sql, args).fetchall()
-        out = [(datetime.strptime(t, "%Y-%m-%dT%H:%M:%SZ").replace(tzinfo=timezone.utc), v)
-               for t, v in rows if v is not None]
+        out = []
+        for stamp, value in rows:
+            ts = datetime.strptime(stamp, "%Y-%m-%dT%H:%M:%SZ").replace(tzinfo=timezone.utc)
+            if metric == "tidalIndex" and value is None:
+                from . import tides
+                value = tides.index_at(ts)
+            if value is None:
+                continue
+            out.append((ts, value))
         return list(reversed(out))
 
     def count(self) -> int:
@@ -179,11 +191,19 @@ class MongoHistory:
     def query(self, metric: str, days: int | None) -> list[tuple[datetime, float]]:
         if metric not in METRIC_KEYS:
             raise ValueError(metric)
-        flt: dict = {metric: {"$exists": True}}
+        flt: dict = {} if metric == "tidalIndex" else {metric: {"$exists": True}}
         if days:
             flt["timestamp"] = {"$gte": datetime.now(timezone.utc) - timedelta(days=days)}
         cur = self._col.find(flt, {"timestamp": 1, metric: 1}).sort("timestamp", -1).limit(MAX_POINTS)
-        out = [(d["timestamp"], float(d[metric])) for d in cur]
+        out = []
+        for doc in cur:
+            value = doc.get(metric)
+            if metric == "tidalIndex" and value is None:
+                from . import tides
+                value = tides.index_at(doc["timestamp"])
+            if value is None:
+                continue
+            out.append((doc["timestamp"], float(value)))
         return list(reversed(out))
 
     def count(self) -> int:

@@ -7,6 +7,7 @@ import logging
 import urllib.parse
 import urllib.request
 
+from . import skyevents, tides
 from .astro import Snapshot
 
 log = logging.getLogger(__name__)
@@ -33,7 +34,11 @@ def build_pushes(s: Snapshot) -> list[tuple[str, str, str]]:
         ("moonphase", s.moonPhaseName, s.moonPhaseIcon),
         ("moonillumination", f"{s.moonIlluminationPercent}%", s.moonPhaseIcon),
         ("fullmoon", f"{s.daysUntilFullMoon}d", s.moonPhaseIcon),
+        ("tides", tides.tide_label(s.timestamp), "TIDES"),
     ]
+    meteors = skyevents.meteor_clock(s.timestamp.date())
+    if meteors:
+        p.append(("meteors", meteors, "METEOR"))
     if s.auroraKpIndex >= 0:
         label = f"⚡Kp{s.auroraKpIndex:.1f}" if s.auroraKpIndex >= 5 else f"Kp{s.auroraKpIndex:.1f}"
         p.append(("auroraKp", label, "AURORA"))

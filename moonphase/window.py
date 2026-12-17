@@ -14,7 +14,7 @@ gi.require_version("Gtk", "4.0")
 gi.require_version("Adw", "1")
 from gi.repository import Adw, Gio, GLib, Gtk  # noqa: E402
 
-from . import adminkey, astro, awtrix, fetchers, history, i18n, skyevents, themes, widgets  # noqa: E402
+from . import adminkey, astro, awtrix, feeds, fetchers, history, i18n, skyevents, themes, tides, widgets  # noqa: E402
 from .i18n import plural, t  # noqa: E402
 from .config import DATA_DIR, Settings  # noqa: E402
 from .menupanel import CSS as MENU_CSS, FLYBYS, MenuPanel  # noqa: E402
@@ -39,6 +39,10 @@ CSS = b"""
 .mp-ascii { font-family: monospace; font-size: 1.1em; }
 .mp-storm { color: @error_color; font-weight: 700; }
 .mp-note { font-size: 0.85em; opacity: 0.7; }
+.mp-kicker { font-weight: 700; letter-spacing: 0.08em; font-size: 0.78em; }
+.mp-badge { font-weight: 700; font-size: 0.8em; padding: 2px 8px; border-radius: 999px;
+  background: alpha(@accent_color, 0.18); }
+.mp-tv { background: @window_bg_color; padding: 8px; }
 progressbar.mp-cycle trough, progressbar.mp-cycle progress { min-height: 6px; }
 """
 
@@ -127,9 +131,13 @@ class Card(Gtk.Box):
         self.header = Gtk.Box(spacing=8)
         # The emoji gets its own label so night mode can hide it: colour emoji give off
         # green and blue light that the red palette is there to avoid.
-        icon, _, text = title.partition(" ")
+        icon, sep, text = title.partition(" ")
+        # A leading emoji is its own label so night mode can hide it. A plain title stays whole.
+        if not sep or icon[:1].isalnum():
+            icon, text = "", title
         title_box = Gtk.Box(spacing=4, hexpand=True)  # about a space's width, as before
         self.icon = Gtk.Label(label=icon, css_classes=["mp-card-title"])
+        self.icon.set_visible(bool(icon))
         title_box.append(self.icon)
         lbl = Gtk.Label(label=text, xalign=0, hexpand=True)
         lbl.add_css_class("mp-card-title")
@@ -188,6 +196,8 @@ class MainWindow(Adw.ApplicationWindow):
         self.app = app
         self.settings = Settings.load()
         self.live = fetchers.LiveData()
+        self.feeds_client = feeds.Client()
+        self.feeds = None
         self.snapshot: astro.Snapshot | None = None
         self.store = None
         self._busy = False
@@ -214,7 +224,11 @@ class MainWindow(Adw.ApplicationWindow):
         overlay = Gtk.Overlay(child=self.toasts)
         self.flight_layer = widgets.FlightLayer()
         overlay.add_overlay(self.flight_layer)
-        self.set_content(overlay)
+        self.board.mount(overlay)
+        self.stack = Gtk.Stack()
+        self.stack.add_named(overlay, "dash")
+        self.stack.add_named(self.board.tv_root, "tv")
+        self.set_content(self.stack)
         self.moon_view.attach_flight(self.flight_layer, scroller)
         self.moon_view.tours_enabled = self.settings.rocket_tours
         for key in FLYBYS:
@@ -236,6 +250,16 @@ class MainWindow(Adw.ApplicationWindow):
         hb.pack_start(self.refresh_btn)
         self.spinner = Gtk.Spinner()
         hb.pack_start(self.spinner)
+        self.compact_btn = Gtk.ToggleButton(label=t("dev_compact"), tooltip_text=t("dev_compact_title"))
+        self.compact_btn.connect("toggled", self._on_compact_toggled)
+        hb.pack_start(self.compact_btn)
+        self.tour_btn = Gtk.Button(label=t("tour_button"), tooltip_text=t("tour_title"))
+        self.tour_btn.connect("clicked", lambda *_: self.board.toggle_tour())
+        hb.pack_start(self.tour_btn)
+        title = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, valign=Gtk.Align.CENTER)
+        title.append(Gtk.Label(label="Orbitly", css_classes=["heading"]))
+        title.append(Gtk.Label(label=t("w_subtitle"), css_classes=["dim-label", "caption"]))
+        hb.set_title_widget(title)
 
         # The main menu: a panel laid out like the web dashboard's (see menupanel)
         self.menu_panel = MenuPanel(self)
@@ -262,7 +286,10 @@ class MainWindow(Adw.ApplicationWindow):
                          ("refresh", lambda *_: self.refresh(force=True)),
                          ("feedback", lambda *_: self._open_uri(FEEDBACK_URI)),
                          ("kofi", lambda *_: self._open_uri(KOFI_URI)),
-                         ("sponsor", lambda *_: self._open_uri(SPONSOR_URI))):
+                         ("sponsor", lambda *_: self._open_uri(SPONSOR_URI)),
+                         ("tour", lambda *_: self.board.toggle_tour()),
+                         ("tv", lambda *_: self.board.toggle_tv()),
+                         ("layout", lambda *_: self.board.show_layout())):
             act = Gio.SimpleAction.new(name, None)
             act.connect("activate", cb)
             self.add_action(act)
@@ -281,6 +308,7 @@ class MainWindow(Adw.ApplicationWindow):
         from xml.sax.saxutils import escape
 
         rows = (("F5 <Ctrl>r", t("cd_refresh")), ("F10", t("u_main_menu")),
+                ("t", t("tour_button")), ("F11", t("u_television")),
                 ("<Ctrl>comma", t("u_preferences")), ("<Ctrl><Shift>n", t("u_night_mode")),
                 ("<Ctrl>question", t("u_shortcuts")), ("<Ctrl>q", t("u_quit")))
         items = "".join(
@@ -320,6 +348,8 @@ class MainWindow(Adw.ApplicationWindow):
         self.moon_card.append(Gtk.Label(label=t("moon_illuminated").upper(), css_classes=["mp-hero-label"]))
         self.phase_lbl = Gtk.Label(css_classes=["mp-big", "mp-moon"])
         self.moon_card.append(self.phase_lbl)
+        self.badge_box = Gtk.Box(spacing=6, halign=Gtk.Align.CENTER, visible=False)
+        self.moon_card.append(self.badge_box)
 
         cycle = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6, margin_top=4)
         cycle_head = Gtk.Box()
@@ -403,7 +433,6 @@ class MainWindow(Adw.ApplicationWindow):
         for c in (self.moon_card, self.sol_card, self.earth_card,
                   self.near_card, self.deep_card, self.events_card, self.sky_card):
             c.set_size_request(340, -1)
-            flow.append(c)
 
         outer = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
         outer.append(flow)
@@ -411,6 +440,10 @@ class MainWindow(Adw.ApplicationWindow):
         self.hist_card.set_margin_end(16)
         self.hist_card.set_margin_bottom(16)
         outer.append(self.hist_card)
+        self._flow = flow
+        self._outer = outer
+        from .dashboard import install
+        install(self)
         return outer
 
     # ── Data flow ────────────────────────────────────────────────────────────
@@ -444,18 +477,21 @@ class MainWindow(Adw.ApplicationWindow):
                 fetchers.apply_live(s, self.live)
             except Exception as exc:  # noqa: BLE001
                 err = str(exc)
+            bundle = self.feeds_client.load_all(force=force)
             pushed = None
             if settings.awtrix_enabled and settings.awtrix_host:
                 pushed = awtrix.push_all(settings.awtrix_host, s)
-            GLib.idle_add(self._refresh_done, s, err, pushed)
+            GLib.idle_add(self._refresh_done, s, err, pushed, bundle)
 
         threading.Thread(target=work, daemon=True).start()
 
-    def _refresh_done(self, s, err, pushed):
+    def _refresh_done(self, s, err, pushed, bundle=None):
         self._busy = False
         self.spinner.stop()
         self.refresh_btn.set_sensitive(True)
         self.snapshot = s
+        if bundle is not None:
+            self.feeds = bundle
         self._render()
         self._save_history(s)
         self._maybe_notify(s)
@@ -497,6 +533,15 @@ class MainWindow(Adw.ApplicationWindow):
         self.moon_card.set("Next new moon", _moon_date(s.nextNewMoon, s.timestamp))
         self.moon_card.set("Next full moon", _moon_date(s.nextFullMoon, s.timestamp))
         self.moon_card.set("Distance", _near_km(s.moonDistanceKm, u))
+        badges = tides.moon_badges(s.moonPhaseName, s.moonDistanceKm)
+        child = self.badge_box.get_first_child()
+        while child is not None:
+            nxt = child.get_next_sibling()
+            self.badge_box.remove(child)
+            child = nxt
+        for name in badges:
+            self.badge_box.append(Gtk.Label(label=t("moon_badge_" + name), css_classes=["mp-badge"]))
+        self.badge_box.set_visible(bool(badges))
 
         # Solar system: Mars/Jupiter/Saturn *DistanceAu are Earth-relative (history,
         # Awtrix), so the Sun-relative card uses their heliocentric values.
@@ -578,6 +623,8 @@ class MainWindow(Adw.ApplicationWindow):
             sky.note(f"n{i}", skyevents.detail_text(e))
 
         self.status_lbl.set_label(t("u_updated", s.timestamp.astimezone().strftime("%H:%M")))
+        if hasattr(self, "board"):
+            self.board.refresh()
 
     # ── History ──────────────────────────────────────────────────────────────
 
@@ -720,8 +767,17 @@ class MainWindow(Adw.ApplicationWindow):
         if not self.settings.notifications:
             return
         alerts = []
-        if s.auroraKpIndex >= 5:
-            alerts.append(("aurora", t("notif_aurora_title"), t("notif_aurora_body", s.auroraKpIndex)))
+        storm = s.auroraKpIndex >= 5
+        alert = (((self.feeds.weather or {}).get("data") or {}).get("alert") if self.feeds else None) or {}
+        if alert.get("storm"):
+            storm = True
+        g_scale = alert.get("gScale")
+        if isinstance(g_scale, (int, float)) and g_scale >= 1:
+            storm = True
+        kp = s.auroraKpIndex if s.auroraKpIndex >= 5 else alert.get("kp", s.auroraKpIndex)
+        if storm:
+            shown = kp if isinstance(kp, (int, float)) and kp >= 0 else s.auroraKpIndex
+            alerts.append(("aurora", t("notif_aurora_title"), t("notif_aurora_body", shown if shown >= 0 else 5)))
         if s.daysUntilFullMoon == 0:
             alerts.append(("full0", t("notif_full_tonight_title"), t("notif_full_tonight_body", s.moonIlluminationPercent)))
         elif s.daysUntilFullMoon == 1:
@@ -736,6 +792,23 @@ class MainWindow(Adw.ApplicationWindow):
             self.app.send_notification(key, n)
 
     # ── Settings ─────────────────────────────────────────────────────────────
+
+    def set_compact(self, on: bool):
+        """The compact strip of micro-cards. The full cards stay hidden while it is on."""
+        self.settings.compact = bool(on)
+        self.settings.save()
+        self._syncing_compact = True
+        self.compact_btn.set_active(bool(on))
+        self._syncing_compact = False
+        if getattr(self, "menu_panel", None) is not None:
+            self.menu_panel.sync()
+        if getattr(self, "board", None) is not None:
+            self.board.reflow()
+
+    def _on_compact_toggled(self, btn):
+        if getattr(self, "_syncing_compact", False):
+            return
+        self.set_compact(btn.get_active())
 
     def set_units(self, key: str):
         self.settings.units = key
@@ -783,9 +856,8 @@ class MainWindow(Adw.ApplicationWindow):
                                    light=not theme.dark, glow=themes.moon_glow(theme.key, theme.dark))
         for icon in self.phase_icons:
             icon.queue_draw()
-        for card in (self.moon_card, self.sol_card, self.earth_card, self.near_card,
-                     self.deep_card, self.events_card, self.sky_card, self.hist_card):
-            card.icon.set_visible(not night)
+        for card in self.cards.values():
+            card.icon.set_visible(bool(card.icon.get_label()) and not night)
         self.chart.queue_draw()
         self.moon_view.queue_draw()
         self._render()                  # the sky calendar's emoji come and go with night mode

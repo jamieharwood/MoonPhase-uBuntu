@@ -10,14 +10,19 @@ It shows the same astronomy data, but as a desktop app instead of a server and b
 
 | Card | Contents |
 |---|---|
-| 🌙 **Moon Phase** | Illumination %, phase name, the web dashboard's animated moon: a turning moon with the live phase, drifting stars and a rocket landing at a moon base (or the original ASCII art), progress through the lunar cycle with a phase strip, the exact dates of the next new and full moon, Earth–Moon distance |
+| 🌙 **Moon Phase** | Illumination %, phase name, the web dashboard's animated moon: a turning moon with the current phase, drifting stars and a rocket landing at a moon base (or the original ASCII art), progress through the lunar cycle with a phase strip, the exact dates of the next new and full moon, Earth–Moon distance |
 | ☀️ **Solar System** | Mercury → Pluto distance from the Sun with light travel time |
 | 🌍 **Earth** | Orbital speed, daylight hours, sunrise/sunset (UTC), axial tilt, NOAA aurora Kp index, location |
-| 🛰️ **Near Earth** | ISS / Tiangong / Hubble altitudes from live TLEs, Starlink and Kuiper counts, total objects in orbit, people on each spacecraft (★ = aboard the ISS) |
-| 🚀 **Deep Space** | James Webb (live from JPL Horizons), Voyager 1 & 2 and New Horizons, as distances from Earth |
+| 🛰️ **Near Earth** | ISS / Tiangong / Hubble altitudes from the latest TLEs, Starlink and Kuiper counts, total objects in orbit, people on each spacecraft (★ = aboard the ISS), and a spread picture of those orbits |
+| 🚀 **Deep Space** | James Webb (from JPL Horizons), Voyager 1 & 2 and New Horizons, as distances from Earth |
 | 📅 **Upcoming Events** | Solstices, perihelion and aphelion, sorted by days remaining |
 | 🌠 **Sky Calendar** | The next meteor shower peaks (with how bright the Moon will be that night) and solar and lunar eclipses to 2030, from the Android app |
-| 📊 **Historical Data** | Chart of any of the 35 stored metrics over 7 days to all time, CSV export, *Populate Past* backfill, reset |
+| 🌊 **Earth–Moon tides** | Equilibrium tidal index for the lunar month, a scrubber, and the next high and low in UTC for the saved coordinates. Open-ocean model |
+| 🌙 **Tonight** | Altitude of the planets now at the saved coordinates, and whether the sky is dark, in twilight or in daylight |
+| 🌌 **Radiant sky** | Annual meteor showers from getorbitly.app, with guide stars around the radiant |
+| ⚡ **Aurora & solar activity** | Kp bars, G-scale, solar wind, aurora chance from the public oval, X-ray class, sunspots and an Earth-directed CME |
+| 🚀 **Launches, approaches, comets** | Upcoming launches, close approaches and bright comets from the public getorbitly.app feeds |
+| 📊 **Historical Data** | Chart of any of the 36 stored metrics over 7 days to all time, including the tidal index, CSV export, *Populate Past* backfill, reset |
 
 Other features:
 
@@ -28,7 +33,9 @@ Other features:
 - **Flybys** (main menu → *Flybys*, all on by default, as on the web dashboard): switch off the animations' extras one at a time. **Planets** stops the rocket's trips to the planets, Pluto and the probes (its window tours and catch-tower visits carry on), **Satellites** the near-Earth passes (switching it off clears one in flight), and **Sky events** the meteor showers and eclipses.
 - **Night mode** (main menu, *Preferences* or <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>N</kbd>): red on black for stargazing, as in the Android app. It replaces the theme, draws the Moon in red and hides the colour emoji, so no green or blue light reaches dark-adapted eyes.
 - **Languages**: English, German, Spanish, French and Portuguese (Brazil). Orbitly follows the desktop's language (`LANGUAGE` / `LANG`), or pick one in *Preferences → Display → Language* (applies the next time it starts). Numbers and dates are written the local way. Most strings are shared with the web dashboard and the Android app.
-- **Refresh**: the button, <kbd>F5</kbd> or <kbd>Ctrl</kbd>+<kbd>R</kbd>. Calculated values update every minute. Live feeds are re-fetched every 15 minutes. Cached results are kept (Kp for 15 minutes, James Webb for 1 hour, LEO for 6 hours).
+- **Refresh**: the button, <kbd>F5</kbd> or <kbd>Ctrl</kbd>+<kbd>R</kbd>. Calculated values update every minute. Almost live feeds are re-fetched every 15 minutes. Cached results are kept (Kp for 15 minutes, James Webb for 1 hour, LEO for 6 hours, and the getorbitly.app feeds for a few minutes).
+- **Compact** and **Television** (header, or <kbd>F11</kbd> for television): the compact cards from `https://getorbitly.app/api/micro-cards`, and a full-screen rotation of those cards. <kbd>T</kbd> starts a guided tour of the cards on screen.
+- **Dashboard layout** (main menu): show, hide and reorder the cards on this computer.
 - **Desktop notifications** for geomagnetic storms (Kp ≥ 5) and for the full moon tonight or tomorrow, at most once every 6 hours per alert.
 - **Awtrix clock push** (optional): sends the same `/api/custom` metrics as the original.
 - **Preferences** (<kbd>Ctrl</kbd>+<kbd>,</kbd>): space animations on or off, location, history storage, retention, notifications, Awtrix.
@@ -46,7 +53,7 @@ same reference values:
 | Moon distance | Lunar orbit plus principal perturbations | ≤ ~600 km |
 | Moon illumination / phase | True Sun–Moon elongation | < 0.1 %; new/full moon within minutes |
 | Voyager 1 & 2, New Horizons | Two-body motion from Horizons state vectors (2026) | ≤ 0.02 AU, 2020–2035 |
-| James Webb | Fetched live from Horizons (its L2 halo orbit can't be modelled offline) | exact; "—" when offline |
+| James Webb | Fetched from Horizons (its L2 halo orbit can't be modelled offline) | exact; "—" when offline |
 | Sunrise, sunset, day length | NOAA solar position with standard refraction | ≈ 1–2 min |
 
 Historical snapshots (*Populate Past*) can't reconstruct James Webb, so it isn't stored.
@@ -82,8 +89,8 @@ cd MoonPhase-uBuntu
 ### Option 3: Debian package
 
 ```bash
-packaging/build-deb.sh                                  # → dist/moonphase-ubuntu_1.10.0_all.deb
-sudo apt install ./dist/moonphase-ubuntu_1.10.0_all.deb
+packaging/build-deb.sh                                  # → dist/moonphase-ubuntu_1.11.0_all.deb
+sudo apt install ./dist/moonphase-ubuntu_1.11.0_all.deb
 moonphase-ubuntu                                        # or launch "MoonPhase" from the app grid
 ```
 
@@ -145,7 +152,7 @@ install.sh              per-user installer
 
 ### Differences from the web app
 
-- No embedded web server, REST API, SSE or PWA. It runs as a desktop app instead.
+- No embedded web server, REST API, SSE, PWA, device pairing or MCP endpoint. It runs as a desktop app and reads the public getorbitly.app feeds.
 - Requests to the TLE API are sent one at a time, because it rejects concurrent
   requests with HTTP 508.
 

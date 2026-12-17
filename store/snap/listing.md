@@ -30,12 +30,19 @@ Orbitly is an almost live night-sky dashboard for the Linux desktop: tonight's M
 
 * Moon phase, illumination and distance, with the exact dates of the next new and full moon
 * A sky calendar of meteor shower peaks (with how bright the Moon will be) and eclipses, animated on the day
-* NOAA aurora Kp index
+* Earth–Moon equilibrium tides, with a month scrubber
+* Tonight's planet altitudes at your saved coordinates
+* A moving solar-system orrery, from Mercury to Pluto
+* NOAA aurora Kp, the G-scale outlook, solar wind, and an aurora chance from the public oval
+* Solar X-ray class, sunspot number, and an Earth-directed CME when one is reported
 * Desktop notifications for geomagnetic storms and for a full moon tonight or tomorrow
 * ISS, Tiangong and Hubble altitudes, Starlink and Amazon Kuiper counts, and who is in space
+* Upcoming launches, close approaches and bright comets
+* A radiant sky for the annual meteor showers
 * Distances and light travel times to the planets, and how far Voyager 1 and 2, New Horizons and James Webb are from Earth
 * Upcoming solstices, perihelion and aphelion
-* History charts of 35 metrics, with CSV export
+* Compact cards and a television page that rotates them
+* History charts of 36 metrics, with CSV export
 * Ten colour themes, or follow your desktop's light and dark style
 * Night mode: red on black, to keep your night vision while stargazing
 * In English, German, Spanish, French and Portuguese, following your desktop's language
@@ -43,7 +50,7 @@ Orbitly is an almost live night-sky dashboard for the Linux desktop: tonight's M
 
 **Private by design**
 
-Planet, Moon and probe positions are calculated on your computer and checked against NASA JPL Horizons. Orbitly only goes online for almost live feeds (aurora, satellites, people in space, and James Webb's position from JPL). No account, no adverts, no tracking.
+Planet, Moon, tide and probe positions are calculated on your computer and checked against NASA JPL Horizons. Orbitly only goes online for almost live feeds: aurora, solar activity, launches, close approaches, comets and meteor showers from getorbitly.app, plus satellites, people in space, and James Webb's position from JPL. No account, no adverts, no tracking.
 
 The web dashboard is at https://getorbitly.app
 ```

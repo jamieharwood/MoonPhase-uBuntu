@@ -67,7 +67,7 @@ class MoonPhaseApp(Adw.Application):
             application_icon=APP_ID,
             developer_name="Jamie Harwood",
             version=__version__,
-            website="https://github.com/jamieharwood/MoonPhase-uBuntu",
+            website="https://getorbitly.app",
             issue_url="https://github.com/jamieharwood/MoonPhase-uBuntu/issues",
             license_type=Gtk.License.MIT_X11,
             comments=i18n.t("u_about_comments"),

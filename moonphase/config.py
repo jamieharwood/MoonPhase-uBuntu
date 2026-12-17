@@ -9,7 +9,7 @@ from __future__ import annotations
 
 import json
 import os
-from dataclasses import asdict, dataclass
+from dataclasses import asdict, dataclass, field
 
 from . import astro
 
@@ -45,6 +45,11 @@ class Settings:
     notifications: bool = True
     awtrix_enabled: bool = False
     awtrix_host: str = "http://moonclock.local"
+    card_order: list = field(default_factory=list)
+    card_hidden: list = field(default_factory=list)
+    compact: bool = False
+    tour_seconds: int = 15
+    tour_loop: bool = False
 
     @classmethod
     def load(cls) -> "Settings":
@@ -70,6 +75,14 @@ class Settings:
             s.mongodb_uri = env["SPRING_DATA_MONGODB_URI"]
         s.latitude = astro.validate_lat(float(s.latitude))
         s.longitude = astro.validate_lon(float(s.longitude))
+        s.card_order = [str(item) for item in s.card_order] if isinstance(s.card_order, list) else []
+        s.card_hidden = [str(item) for item in s.card_hidden] if isinstance(s.card_hidden, list) else []
+        s.compact = bool(s.compact)
+        s.tour_loop = bool(s.tour_loop)
+        try:
+            s.tour_seconds = min(20, max(10, int(s.tour_seconds)))
+        except (TypeError, ValueError):
+            s.tour_seconds = 15
         return s
 
     def save(self) -> None:
