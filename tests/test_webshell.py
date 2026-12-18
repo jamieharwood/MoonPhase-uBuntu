@@ -18,6 +18,13 @@ from moonphase import shellbridge, snapcheck, webserver  # noqa: E402
 from scripts.patch_web import patch_app_js, patch_footer, patch_index_html, patch_meteors_js  # noqa: E402
 
 
+def _footer_anchor(page: str, css: str) -> str:
+    match = re.search(rf"<a class='footer-badge {re.escape(css)}'[\s\S]*?</a>", page)
+    if match is None:
+        raise AssertionError(f"missing footer badge {css}")
+    return match.group(0)
+
+
 class Routes(unittest.TestCase):
     def test_public_reads_are_proxied(self):
         for path in (
@@ -91,6 +98,14 @@ class Bridge(unittest.TestCase):
         self.assertIsNone(shellbridge.parse_bridge_message(json.dumps({
             "type": "open", "url": "file:///etc/passwd"})))
         self.assertTrue(shellbridge.external_url("mailto:feedback@greenlarma.com"))
+        hacs = "https://github.com/jamieharwood/orbitly-ha-integration"  # pragma: allowlist secret
+        snap = "https://snapcraft.io/orbitly"
+        # Same path as the Snap badge: the page must not fetch it, and the bridge may open it.
+        self.assertEqual(shellbridge.external_url(hacs), shellbridge.external_url(snap))
+        self.assertEqual(shellbridge.request_blocked(hacs), shellbridge.request_blocked(snap))
+        self.assertTrue(shellbridge.request_blocked(hacs))
+        opened = shellbridge.parse_bridge_message(json.dumps({"type": "open", "url": hacs}))
+        self.assertEqual(opened["url"], hacs)
 
 
 class FrontendPatch(unittest.TestCase):
@@ -144,6 +159,11 @@ class FrontendPatch(unittest.TestCase):
         self.assertIn("footer-badge footer-sponsor", rewritten)
         self.assertIn("https://github.com/sponsors/example'", rewritten)
         self.assertIn("footer-badge footer-snap", rewritten)
+        self.assertLess(rewritten.index("footer-badge footer-snap"), rewritten.index("footer-badge footer-hacs"))
+        self.assertIn("https://github.com/jamieharwood/orbitly-ha-integration", rewritten)  # pragma: allowlist secret
+        self.assertIn("aria-label='Home Assistant (HACS)'", rewritten)
+        self.assertIn("<span>Home Assistant</span>", rewritten)
+        self.assertNotIn("<img", rewritten)
         self.assertEqual(patch_footer(rewritten), rewritten)
 
 
@@ -278,6 +298,28 @@ class Controls(unittest.TestCase):
         self.assertIn("footer-badge footer-kofi", page)
         self.assertIn("footer-badge footer-sponsor", page)
         self.assertIn("footer-badge footer-snap", page)
+        hacs = _footer_anchor(page, "footer-hacs")
+        snap = _footer_anchor(page, "footer-snap")
+        self.assertLess(page.index(snap), page.index(hacs))
+        self.assertIn("https://github.com/jamieharwood/orbitly-ha-integration", hacs)  # pragma: allowlist secret
+        self.assertIn("target='_blank'", hacs)
+        self.assertIn("rel='noopener'", hacs)
+        self.assertIn("aria-label='Home Assistant (HACS)'", hacs)
+        self.assertIn("<span>Home Assistant</span>", hacs)
+        self.assertIn("<svg", hacs)
+        self.assertNotIn("<img", hacs)
+        self.assertNotIn("http", hacs.split("href='", 1)[1].split("'", 1)[1])
+        self.assertIn(".footer-hacs svg", css)
+        self.assertIn('html[data-night="on"] .footer-hacs svg', css)
+        self.assertIn("color: #0b6a94", css)
+        self.assertIn("color: #e4e4e4", css)
+        wide = css.index("@media (max-width: 1240px)")
+        narrow = css.index("@media (max-width: 540px)")
+        stack = css[wide:narrow]
+        self.assertIn("flex-direction: row", stack)
+        self.assertIn("flex-wrap: nowrap", stack)
+        phone = css[narrow:css.index("header {", narrow)]
+        self.assertIn("flex-direction: column", phone)
 
 
 class WindowSize(unittest.TestCase):

@@ -99,6 +99,47 @@ button {
 .footer-kofi svg { color: #ff8a84; }
 .footer-sponsor svg { color: #ff7aa2; }
 .footer-snap svg { color: #7ec8ff; }
+/* Home Assistant blue. Darker on the light themes so the house stays visible
+   on a white card. Night mode uses grey only: no blue or green before the
+   red filter, and the same brightness as the other footer marks after it. */
+.footer-hacs svg { color: #3ec6ff; }
+
+html[data-theme="light"] .footer-hacs svg,
+html[data-theme="mission"] .footer-hacs svg,
+html[data-theme="daylight"] .footer-hacs svg {
+  color: #0b6a94;
+}
+
+html[data-night="on"] .footer-hacs svg { color: #e4e4e4; }
+
+html[data-theme="monochrome"] .footer-hacs,
+html[data-theme="neon"] .footer-hacs {
+  border-radius: 0;
+}
+
+/* Four badges. Stack the refresh note above them before the row meets the
+   window edge, including the longer translations. The badges stay one row.
+   Only a very narrow window stacks them, so the Home Assistant badge does
+   not drop onto a line by itself. */
+@media (max-width: 1240px) {
+  .footer-inner {
+    flex-direction: column;
+    text-align: center;
+    gap: 0.85rem;
+  }
+  .footer-aside {
+    flex-direction: row;
+    flex-wrap: nowrap;
+    justify-content: center;
+  }
+}
+
+@media (max-width: 540px) {
+  .footer-aside {
+    flex-direction: column;
+    align-items: center;
+  }
+}
 
 .footer-badge:hover {
   background: var(--bg-card-hover, #0a1e36);

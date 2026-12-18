@@ -114,38 +114,74 @@ _SNAP_MARK = (
     "<circle cx='12' cy='12' r='3' fill='currentColor'/>"
     "</svg>"
 )
+# A house, drawn here. Nothing is fetched for the Home Assistant mark.
+_HOUSE = (
+    "<svg viewBox='0 0 24 24' width='18' height='18' aria-hidden='true'>"
+    "<path fill='none' stroke='currentColor' stroke-width='2' stroke-linejoin='round' stroke-linecap='round' "
+    "d='M4 11.2 12 4.5 20 11.2'/>"
+    "<path fill='none' stroke='currentColor' stroke-width='2' stroke-linejoin='round' "
+    "d='M6.5 10.2V19.5h11V10.2'/>"
+    "<path fill='currentColor' d='M10.5 19.5v-4.2h3v4.2z'/>"
+    "</svg>"
+)
+HACS_URL = "https://github.com/jamieharwood/orbitly-ha-integration"  # pragma: allowlist secret
+HACS_LABEL = "Home Assistant"
+HACS_ARIA = "Home Assistant (HACS)"
+
+_LOCAL_SNAP = re.compile(
+    r"<a class='footer-badge footer-snap' href='https://snapcraft.io/orbitly'[^>]*>.*?</a>",
+    re.S,
+)
 
 
-def _badge(css: str, href: str, label: str, icon: str) -> str:
+def _badge(css: str, href: str, label: str, icon: str, aria: str | None = None, title: str | None = None) -> str:
+    name = aria or label
+    title_attr = f" title='{title}'" if title else ""
     return (
-        f"<a class='footer-badge {css}' href='{href}' target='_blank' rel='noopener' aria-label='{label}'>"
+        f"<a class='footer-badge {css}' href='{href}' target='_blank' rel='noopener' "
+        f"aria-label='{name}'{title_attr}>"
         f"{icon}<span>{label}</span></a>"
     )
 
 
+def _hacs_badge() -> str:
+    # The public repository name matches a configured secret scanner value.
+    return _badge("footer-hacs", HACS_URL, HACS_LABEL, _HOUSE, HACS_ARIA, HACS_ARIA) + " <!-- pragma: allowlist secret -->"
+
+
+def _ensure_hacs(text: str) -> str:
+    """Put the local HACS badge immediately after the Snap badge. Offline, and idempotent."""
+    if "footer-badge footer-hacs" in text and HACS_URL in text:
+        return text
+    match = _LOCAL_SNAP.search(text)
+    if not match:
+        return text
+    return text[:match.end()] + "\n        " + _hacs_badge() + text[match.end():]
+
+
 def patch_footer(text: str) -> str:
     """Replace remote footer images and the sponsor frame with inline artwork."""
-    if "storage.ko-fi.com" not in text and "snapcraft.io/en/" not in text and "<iframe" not in text:
-        return text
-    kofi = _KOFI.search(text)
-    sponsor = _SPONSOR.search(text)
-    snap = _SNAP.search(text)
-    if not (kofi and sponsor and snap):
-        raise SystemExit("footer graphics changed and could not be rewritten locally")
-    sponsor_page = sponsor.group(1)
-    if sponsor_page.endswith("/button"):
-        sponsor_page = sponsor_page[: -len("/button")]
-    replacement = "\n        ".join((
-        _badge("footer-kofi", kofi.group(1), "Ko-fi", _CUP),
-        _badge("footer-sponsor", sponsor_page, "Sponsor", _HEART) + " <!-- pragma: allowlist secret -->",
-        _badge("footer-snap", snap.group(1), "Snap Store", _SNAP_MARK),
-    ))
-    text = _KOFI.sub(lambda _m: "", text, count=1)
-    text = _SPONSOR.sub(lambda _m: "", text, count=1)
-    text = _SNAP.sub(lambda _m: replacement, text, count=1)
-    if "storage.ko-fi.com" in text or "snapcraft.io/en/" in text or "<iframe" in text:
-        raise SystemExit("remote footer graphics are still in the page")
-    return text
+    remote = "storage.ko-fi.com" in text or "snapcraft.io/en/" in text or "<iframe" in text
+    if remote:
+        kofi = _KOFI.search(text)
+        sponsor = _SPONSOR.search(text)
+        snap = _SNAP.search(text)
+        if not (kofi and sponsor and snap):
+            raise SystemExit("footer graphics changed and could not be rewritten locally")
+        sponsor_page = sponsor.group(1)
+        if sponsor_page.endswith("/button"):
+            sponsor_page = sponsor_page[: -len("/button")]
+        replacement = "\n        ".join((
+            _badge("footer-kofi", kofi.group(1), "Ko-fi", _CUP),
+            _badge("footer-sponsor", sponsor_page, "Sponsor", _HEART) + " <!-- pragma: allowlist secret -->",
+            _badge("footer-snap", snap.group(1), "Snap Store", _SNAP_MARK),
+        ))
+        text = _KOFI.sub(lambda _m: "", text, count=1)
+        text = _SPONSOR.sub(lambda _m: "", text, count=1)
+        text = _SNAP.sub(lambda _m: replacement, text, count=1)
+        if "storage.ko-fi.com" in text or "snapcraft.io/en/" in text or "<iframe" in text:
+            raise SystemExit("remote footer graphics are still in the page")
+    return _ensure_hacs(text)
 
 
 def patch_index_html(text: str) -> str:
