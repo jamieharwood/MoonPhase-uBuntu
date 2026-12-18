@@ -16,6 +16,11 @@
   <url type="homepage">https://getorbitly.app</url>
   <content_rating type="oars-1.1"/>
   <releases>
+    <release version="1.11.3" date="2026-12-18">
+      <description>
+        <p>The footer has a Home Assistant (HACS) link beside the Snap badge, drawn in the page like the other badges. It opens in your browser.</p>
+      </description>
+    </release>
     <release version="1.11.2" date="2026-12-17">
       <description>
         <p>The title bar is back as it was in 1.10: refresh on the left, then Compact, Tour, the time of the latest update and the main menu on the right, in your theme's header colours, or red in night mode. The page's own header is folded into it.</p>
